@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { BarChart3, CheckCircle2, Clock3, Download, FileText, RefreshCw, Layers, Sparkles } from 'lucide-vue-next'
-import Button from 'primevue/button'
+import { BarChart3, CheckCircle2, Clock3, Download, FileText, RefreshCw, Layers, Sparkles, Filter, Activity } from 'lucide-vue-next'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Chart from 'chart.js/auto'
 import { api, errorMessage } from '../services/api'
-import type { AnalyticsFilter, AnalyticsSummary, Region } from '../types'
+import type { AnalyticsSummary, Region } from '../types'
 import PageHeader from '../components/PageHeader.vue'
 import StatCard from '../components/StatCard.vue'
 
@@ -24,10 +23,9 @@ const filters = ref<any>({
   regionId: null, dateFrom: null, dateTo: null, category: null, severity: null, status: null,
 })
 
-import { REPORT_CATEGORIES, REPORT_STATUSES, SEVERITY_LEVELS } from '../constants'
+import { REPORT_CATEGORIES, REPORT_STATUSES } from '../constants'
 const categories = REPORT_CATEGORIES.filter(c => c.value !== null)
 const statuses = REPORT_STATUSES.filter(s => s.value !== '')
-const severities = SEVERITY_LEVELS.filter(s => s.value !== '')
 
 function cleanParams() {
   return Object.fromEntries(Object.entries(filters.value).filter(([, value]) => value))
@@ -64,73 +62,59 @@ function renderCharts() {
         labels: summary.value.byStatus.map((item) => item.label),
         datasets: [{ 
           data: summary.value.byStatus.map((item) => Number(item.total)), 
-          backgroundColor: ['#eab308', '#3b82f6', '#8b5cf6', '#10b981', '#ef4444'], 
-          borderWidth: 0,
-          hoverOffset: 10
+          backgroundColor: ['#f59e0b', '#3b82f6', '#8b5cf6', '#10b981', '#ef4444'], 
+          borderWidth: 2,
+          borderColor: '#ffffff',
+          hoverOffset: 6
         }],
       },
       options: { 
         responsive: true, 
         maintainAspectRatio: false, 
         plugins: { 
-          legend: { position: 'right', labels: { usePointStyle: true, padding: 20, font: { family: 'Plus Jakarta Sans', weight: 'bold', size: 12 } } },
+          legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, padding: 18, font: { family: 'Plus Jakarta Sans', weight: 600, size: 12 }, color: '#334155' } },
           tooltip: {
-            backgroundColor: 'rgba(15, 23, 42, 0.9)',
-            titleFont: { family: 'Plus Jakarta Sans', size: 14, weight: 'bold' },
-            bodyFont: { family: 'Plus Jakarta Sans', size: 13 },
+            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+            titleFont: { family: 'Plus Jakarta Sans', size: 13, weight: 'bold' },
+            bodyFont: { family: 'Plus Jakarta Sans', size: 12 },
             padding: 12,
             cornerRadius: 12,
           }
         },
-        cutout: '75%',
-        animation: { animateScale: true, animateRotate: true, duration: 2000, easing: 'easeOutQuart' }
+        cutout: '72%',
+        animation: { duration: 600, easing: 'easeOutQuart' }
       },
     })
   }
   
   if (regionCanvas.value) {
-    // create gradient for bars
-    const ctx = regionCanvas.value.getContext('2d');
-    let gradientTotal = '#3b82f6';
-    let gradientCompleted = '#10b981';
-    
-    if (ctx) {
-      gradientTotal = ctx.createLinearGradient(0, 0, 0, 400) as any;
-      (gradientTotal as any).addColorStop(0, '#60a5fa');
-      (gradientTotal as any).addColorStop(1, '#2563eb');
-      
-      gradientCompleted = ctx.createLinearGradient(0, 0, 0, 400) as any;
-      (gradientCompleted as any).addColorStop(0, '#34d399');
-      (gradientCompleted as any).addColorStop(1, '#059669');
-    }
-
     regionChart = new Chart(regionCanvas.value, {
       type: 'bar',
       data: {
         labels: summary.value.byRegion.map((item) => item.label),
         datasets: [
-          { label: 'Total Laporan', data: summary.value.byRegion.map((item) => Number(item.total)), backgroundColor: gradientTotal, borderRadius: 6, barPercentage: 0.6, categoryPercentage: 0.8 },
-          { label: 'Selesai', data: summary.value.byRegion.map((item) => Number(item.completed)), backgroundColor: gradientCompleted, borderRadius: 6, barPercentage: 0.6, categoryPercentage: 0.8 },
+          { label: 'Total Laporan', data: summary.value.byRegion.map((item) => Number(item.total)), backgroundColor: '#3b82f6', borderRadius: 8, barPercentage: 0.65, categoryPercentage: 0.8 },
+          { label: 'Selesai', data: summary.value.byRegion.map((item) => Number(item.completed)), backgroundColor: '#10b981', borderRadius: 8, barPercentage: 0.65, categoryPercentage: 0.8 },
         ],
       },
       options: { 
         responsive: true, 
         maintainAspectRatio: false, 
         scales: { 
-          y: { beginAtZero: true, grid: { color: '#f1f5f9', tickLength: 0 }, border: { display: false }, ticks: { precision: 0, font: { family: 'Plus Jakarta Sans', weight: 'bold' }, padding: 10 } },
-          x: { grid: { display: false }, border: { display: false }, ticks: { font: { family: 'Plus Jakarta Sans', weight: 'bold' }, padding: 10 } }
+          y: { beginAtZero: true, grid: { color: '#f1f5f9' }, border: { display: false }, ticks: { precision: 0, font: { family: 'Plus Jakarta Sans', weight: 600 }, color: '#64748b' } },
+          x: { grid: { display: false }, border: { display: false }, ticks: { font: { family: 'Plus Jakarta Sans', weight: 600 }, color: '#475569' } }
         },
         plugins: {
-          legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Plus Jakarta Sans', weight: 'bold' }, padding: 20 } },
+          legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Plus Jakarta Sans', weight: 600 }, color: '#334155' } },
           tooltip: {
-            backgroundColor: 'rgba(15, 23, 42, 0.9)',
-            titleFont: { family: 'Plus Jakarta Sans', size: 14, weight: 'bold' },
-            bodyFont: { family: 'Plus Jakarta Sans', size: 13 },
+            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+            titleFont: { family: 'Plus Jakarta Sans', size: 13, weight: 'bold' },
+            bodyFont: { family: 'Plus Jakarta Sans', size: 12 },
             padding: 12,
             cornerRadius: 12,
           }
         },
-        animation: { duration: 2000, easing: 'easeOutQuart' }
+        animation: { duration: 600, easing: 'easeOutQuart' }
       },
     })
   }
@@ -153,144 +137,156 @@ async function exportCsv() {
   }
 }
 
+const resetFilters = () => {
+  filters.value = { regionId: null, dateFrom: null, dateTo: null, category: null, severity: null, status: null }
+  load()
+}
+
 onMounted(load)
 onBeforeUnmount(() => { statusChart?.destroy(); regionChart?.destroy() })
 </script>
 
 <template>
-  <div class="space-y-8 animate-fade-in pb-20">
-    <PageHeader eyebrow="Pelaporan dan Kinerja" title="Analisis Laporan" description="Pantau volume pengaduan, tingkat penyelesaian, dan metrik operasional harian.">
+  <div class="space-y-8 pb-20 font-sans">
+    
+    <PageHeader
+      eyebrow="Eksekutif & Statistik"
+      title="Analisis Laporan"
+      description="Pantau volume pengaduan warga, metrik kinerja operasional, dan sebaran penyelesaian per wilayah secara real-time."
+    >
       <template #actions>
-        <Button label="Unduh CSV Laporan" :loading="exporting" @click="exportCsv" class="bg-white text-slate-800 border-slate-200 hover:bg-slate-50 hover:border-slate-300 font-bold px-6 shadow-sm rounded-xl h-12">
-          <template #icon><Download :size="18" class="mr-2 text-primary-600" /></template>
-        </Button>
+        <button
+          @click="exportCsv"
+          :disabled="exporting"
+          class="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs shadow-sm hover:bg-blue-700 active:scale-95 transition-all disabled:opacity-50"
+        >
+          <Download :size="16" />
+          <span>{{ exporting ? 'Mengunduh...' : 'Unduh CSV Laporan' }}</span>
+        </button>
       </template>
     </PageHeader>
 
-    <div v-if="error" class="bg-red-50 text-red-700 p-4 rounded-2xl border border-red-100 font-medium">
-      {{ error }}
+    <div v-if="error" class="bg-red-50 text-red-700 p-4 rounded-2xl border border-red-200 font-semibold text-sm flex items-center gap-3 shadow-2xs">
+      <Activity class="shrink-0 text-red-500" />
+      <span>{{ error }}</span>
     </div>
 
-    <!-- Premium Filter Panel with Animated Gradient Background -->
-    <section class="relative rounded-3xl overflow-hidden p-6 shadow-xl shadow-slate-200/40 border border-slate-100 group">
-      <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 z-0"></div>
-      <div class="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 z-0 mix-blend-overlay"></div>
-      
-      <!-- Animated Orbs -->
-      <div class="absolute top-0 -left-20 w-64 h-64 bg-primary-500/20 rounded-full blur-3xl group-hover:bg-primary-500/30 transition-colors duration-700 z-0"></div>
-      <div class="absolute -bottom-20 -right-20 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl group-hover:bg-blue-500/30 transition-colors duration-700 z-0"></div>
-      
-      <div class="relative z-10 flex flex-col sm:flex-row gap-4 items-end mb-6">
-        <div>
-          <h2 class="text-xl font-bold text-white flex items-center gap-2"><Sparkles class="text-primary-400" :size="20"/> Filter Analitik</h2>
-          <p class="text-sm text-slate-400">Sesuaikan rentang waktu dan parameter data</p>
-        </div>
+    <!-- Modern Filter Panel -->
+    <section class="bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden">
+      <div class="border-b border-slate-100 bg-slate-50/60 px-6 py-4 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <Filter :size="16" class="text-blue-600" /> Filter Parameter Analitik
+        </h2>
+        <button v-if="Object.values(filters).some(Boolean)" @click="resetFilters" class="text-xs font-semibold text-blue-600 hover:text-blue-700 underline">
+          Reset Filter
+        </button>
       </div>
       
-      <div class="relative z-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 items-end">
+      <div class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
         <div>
-          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Mulai Tanggal</label>
-          <InputText v-model="filters.dateFrom" type="date" fluid :style="{ color: 'white', backgroundColor: 'rgba(30,41,59,0.5)' }" class="border-slate-700 focus:ring-primary-500 h-11 rounded-xl" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mulai Tanggal</label>
+          <InputText v-model="filters.dateFrom" type="date" fluid class="w-full px-3.5 py-2 border border-slate-200/80 rounded-xl focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 bg-white text-slate-800 text-xs font-medium h-10 shadow-2xs" />
         </div>
         <div>
-          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Sampai Tanggal</label>
-          <InputText v-model="filters.dateTo" type="date" fluid :style="{ color: 'white', backgroundColor: 'rgba(30,41,59,0.5)' }" class="border-slate-700 focus:ring-primary-500 h-11 rounded-xl" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Sampai Tanggal</label>
+          <InputText v-model="filters.dateTo" type="date" fluid class="w-full px-3.5 py-2 border border-slate-200/80 rounded-xl focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 bg-white text-slate-800 text-xs font-medium h-10 shadow-2xs" />
         </div>
         <div>
-          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Wilayah</label>
-          <Select v-model="filters.regionId" :options="regions" option-label="name" option-value="id" placeholder="Semua Wilayah" showClear fluid :style="{ color: 'white', backgroundColor: 'rgba(30,41,59,0.5)' }" class="analytics-dark-select border-slate-700 focus:ring-primary-500 h-11 rounded-xl flex items-center" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Wilayah</label>
+          <Select v-model="filters.regionId" :options="regions" option-label="name" option-value="id" placeholder="Semua Wilayah" showClear fluid class="border border-slate-200/80 rounded-xl focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 h-10 flex items-center text-xs font-medium shadow-2xs" />
         </div>
         <div>
-          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Kategori</label>
-          <Select v-model="filters.category" :options="categories" option-label="label" option-value="value" placeholder="Semua Kategori" showClear fluid :style="{ color: 'white', backgroundColor: 'rgba(30,41,59,0.5)' }" class="analytics-dark-select border-slate-700 focus:ring-primary-500 h-11 rounded-xl flex items-center" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Kategori</label>
+          <Select v-model="filters.category" :options="categories" option-label="label" option-value="value" placeholder="Semua Kategori" showClear fluid class="border border-slate-200/80 rounded-xl focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 h-10 flex items-center text-xs font-medium shadow-2xs" />
         </div>
         <div>
-          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Status</label>
-          <Select v-model="filters.status" :options="statuses" option-label="label" option-value="value" placeholder="Semua Status" showClear fluid :style="{ color: 'white', backgroundColor: 'rgba(30,41,59,0.5)' }" class="analytics-dark-select border-slate-700 focus:ring-primary-500 h-11 rounded-xl flex items-center" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Status</label>
+          <Select v-model="filters.status" :options="statuses" option-label="label" option-value="value" placeholder="Semua Status" showClear fluid class="border border-slate-200/80 rounded-xl focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 h-10 flex items-center text-xs font-medium shadow-2xs" />
         </div>
         <div>
-          <Button label="Terapkan Filter" :loading="loading" @click="load" fluid class="bg-primary-600 border-none hover:bg-primary-500 text-white font-bold shadow-lg shadow-primary-500/20 h-11 rounded-xl transition-all hover:-translate-y-0.5" />
+          <button @click="load" :disabled="loading" class="w-full bg-slate-900 text-white rounded-xl hover:bg-slate-800 font-bold text-xs h-10 shadow-sm active:scale-95 transition-all disabled:opacity-50">
+            Terapkan Filter
+          </button>
         </div>
       </div>
     </section>
 
     <div v-if="loading" class="flex flex-col items-center justify-center py-24 text-slate-400">
-      <div class="relative w-16 h-16 flex items-center justify-center mb-4">
-        <div class="absolute inset-0 border-4 border-slate-200 border-t-primary-600 rounded-full animate-spin"></div>
-        <BarChart3 :size="24" class="text-primary-500" />
-      </div>
-      <p class="font-bold text-lg text-slate-700 mb-1">Memproses Data...</p>
-      <p class="text-sm">Menyusun visualisasi analitik untuk Anda.</p>
+      <RefreshCw :size="32" class="animate-spin mb-3 text-blue-600" />
+      <p class="font-bold text-sm text-slate-700">Memproses Data Analitik...</p>
     </div>
     
     <template v-else-if="summary">
-      <!-- Overview Metrics - Animated Stat Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-6">
-        <StatCard class="hover:-translate-y-2 hover:shadow-2xl transition-all duration-300" label="Total Laporan" :value="summary.overview.total" note="Pada filter aktif" :icon="FileText" tone="navy" />
-        <StatCard class="hover:-translate-y-2 hover:shadow-2xl transition-all duration-300" label="Tingkat Selesai" :value="`${summary.overview.completionRate}%`" note="Laporan terselesaikan" :icon="CheckCircle2" tone="green" />
-        <StatCard class="hover:-translate-y-2 hover:shadow-2xl transition-all duration-300" label="Waktu Verifikasi" :value="`${summary.averageVerificationHours} Jam`" note="Rata-rata sejak dibuat" :icon="Clock3" tone="yellow" />
-        <StatCard class="hover:-translate-y-2 hover:shadow-2xl transition-all duration-300" label="Sedang Diproses" :value="summary.overview.inProgress" note="Dalam pengerjaan aktif" :icon="BarChart3" tone="primary" />
+      <!-- Overview Metrics -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <StatCard label="Total Laporan" :value="summary.overview.total" note="Pada filter aktif" :icon="FileText" tone="primary" />
+        <StatCard label="Tingkat Selesai" :value="`${summary.overview.completionRate}%`" note="Laporan terselesaikan" :icon="CheckCircle2" tone="green" />
+        <StatCard label="Waktu Verifikasi" :value="`${summary.averageVerificationHours} Jam`" note="Rata-rata sejak dibuat" :icon="Clock3" tone="yellow" />
+        <StatCard label="Sedang Diproses" :value="summary.overview.inProgress" note="Dalam pengerjaan aktif" :icon="BarChart3" tone="plain" />
       </div>
 
       <!-- Charts -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <article class="bg-white rounded-3xl shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden lg:col-span-1 flex flex-col group">
-          <header class="p-6 border-b border-slate-100 bg-slate-50/50">
-            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Distribusi</span>
-            <h2 class="text-xl font-bold text-slate-900 group-hover:text-primary-600 transition-colors">Status Laporan</h2>
-          </header>
-          <div class="p-6 h-80 relative flex items-center justify-center flex-1">
-            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <article class="dashboard-card p-6 lg:col-span-1 flex flex-col justify-between">
+          <div class="mb-4">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <PieChart :size="18" class="text-blue-600 shrink-0" /> Status Laporan
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Proporsi aduan berdasarkan status</p>
+          </div>
+          <div class="h-[320px] relative flex flex-col items-center justify-center flex-1 my-auto">
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none pr-16 sm:pr-24">
               <div class="text-center">
-                <span class="block text-4xl font-black text-slate-900">{{ summary.overview.total }}</span>
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total</span>
+                <span class="block text-3xl font-black text-slate-900">{{ summary.overview.total }}</span>
+                <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Total</span>
               </div>
             </div>
             <canvas ref="statusCanvas"></canvas>
           </div>
         </article>
 
-        <article class="bg-white rounded-3xl shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden lg:col-span-2 flex flex-col group">
-          <header class="p-6 border-b border-slate-100 bg-slate-50/50">
-            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Per Wilayah Operasional</span>
-            <h2 class="text-xl font-bold text-slate-900 group-hover:text-primary-600 transition-colors">Volume dan Penyelesaian</h2>
-          </header>
-          <div class="p-6 h-80 flex-1">
+        <article class="dashboard-card p-6 lg:col-span-2 flex flex-col justify-between">
+          <div class="mb-4">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Layers :size="18" class="text-blue-600 shrink-0" /> Volume & Penyelesaian Per Wilayah
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Perbandingan total laporan masuk dan selesai di tiap kecamatan</p>
+          </div>
+          <div class="h-[320px] flex-1">
             <canvas ref="regionCanvas"></canvas>
           </div>
         </article>
       </div>
 
       <!-- Detail Table -->
-      <article class="bg-white rounded-3xl shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden">
-        <header class="p-6 border-b border-slate-100 bg-slate-50/50 flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0 border border-primary-100 shadow-sm">
-            <Layers :size="24" />
-          </div>
+      <article class="bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden">
+        <header class="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
           <div>
-            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Rincian Kategori</span>
-            <h2 class="text-xl font-bold text-slate-900">Komposisi Pengaduan</h2>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Sparkles :size="18" class="text-amber-500" /> Komposisi Pengaduan Berdasarkan Kategori
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Rincian aduan infrastruktur yang diterima dan proporsi kontribusinya</p>
           </div>
         </header>
         <div class="p-0 overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-white border-b border-slate-100">
-                <th class="py-5 px-8 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Kategori Infrastruktur</th>
-                <th class="py-5 px-8 text-[11px] font-bold text-slate-400 uppercase tracking-wider text-right">Jumlah Laporan</th>
-                <th class="py-5 px-8 text-[11px] font-bold text-slate-400 uppercase tracking-wider text-right min-w-[200px]">Proporsi</th>
+              <tr class="bg-slate-50/80 border-b border-slate-100 text-slate-600 text-xs font-semibold uppercase tracking-wider">
+                <th class="py-3.5 px-6">Kategori Infrastruktur</th>
+                <th class="py-3.5 px-6 text-center w-32">Jumlah</th>
+                <th class="py-3.5 px-6 min-w-[240px]">Proporsi Persentase (%)</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="item in summary.byCategory" :key="item.label" class="hover:bg-slate-50/80 transition-colors group">
-                <td class="py-5 px-8 font-extrabold text-slate-800 capitalize group-hover:text-primary-600 transition-colors">{{ item.label.replaceAll('_', ' ') }}</td>
-                <td class="py-5 px-8 font-bold text-slate-600 text-right text-lg">{{ item.total }}</td>
-                <td class="py-5 px-8 text-right">
-                  <div class="flex items-center justify-end gap-4">
-                    <span class="text-sm font-bold text-slate-500 w-12">{{ summary.overview.total ? Math.round(Number(item.total) * 100 / summary.overview.total) : 0 }}%</span>
-                    <div class="flex-1 max-w-[150px] h-2.5 bg-slate-100 rounded-full overflow-hidden shadow-inner">
-                      <div class="h-full bg-gradient-to-r from-primary-400 to-primary-600 rounded-full transition-all duration-1000 ease-out" :style="{ width: `${summary.overview.total ? Math.round(Number(item.total) * 100 / summary.overview.total) : 0}%` }"></div>
+              <tr v-for="item in summary.byCategory" :key="item.label" class="hover:bg-blue-50/40 transition-colors">
+                <td class="py-4 px-6 text-sm font-bold text-slate-900 capitalize">{{ item.label.replaceAll('_', ' ') }}</td>
+                <td class="py-4 px-6 text-sm font-bold text-blue-600 text-center">{{ item.total }}</td>
+                <td class="py-4 px-6">
+                  <div class="flex items-center gap-3">
+                    <div class="flex-1 h-3 rounded-full bg-slate-100 overflow-hidden border border-slate-200/60">
+                      <div class="h-full bg-gradient-to-r from-blue-500 to-blue-600 rounded-full transition-all duration-500" :style="{ width: `${summary.overview.total ? Math.round(Number(item.total) * 100 / summary.overview.total) : 0}%` }"></div>
                     </div>
+                    <span class="text-xs font-bold text-slate-700 w-12 text-right font-mono">{{ summary.overview.total ? Math.round(Number(item.total) * 100 / summary.overview.total) : 0 }}%</span>
                   </div>
                 </td>
               </tr>
@@ -301,27 +297,3 @@ onBeforeUnmount(() => { statusChart?.destroy(); regionChart?.destroy() })
     </template>
   </div>
 </template>
-
-<style>
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in {
-  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* PrimeVue overrides for dark-themed filter inputs */
-.analytics-dark-select .p-select-label {
-  color: white !important;
-}
-.analytics-dark-select .p-select-label.p-placeholder {
-  color: rgba(148, 163, 184, 0.7) !important;
-}
-.analytics-dark-select .p-select-dropdown-icon {
-  color: rgba(148, 163, 184, 0.7) !important;
-}
-.analytics-dark-select .p-select-clear-icon {
-  color: rgba(148, 163, 184, 0.7) !important;
-}
-</style>

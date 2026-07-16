@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onBeforeUnmount } from 'vue'
 import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import { Camera, X, RefreshCcw } from 'lucide-vue-next'
 
 const props = defineProps<{

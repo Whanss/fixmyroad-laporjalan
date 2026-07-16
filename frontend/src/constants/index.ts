@@ -1,12 +1,11 @@
 export const REPORT_CATEGORIES = [
   { label: 'Semua kategori', value: null },
-  { label: 'Jalan Rusak', value: 'jalan_rusak' },
-  { label: 'Rambu', value: 'rambu' },
-  { label: 'Lampu Jalan', value: 'lampu_jalan' },
+  { label: 'Traffic Light Rusak', value: 'traffic_light' },
+  { label: 'Rambu Lalu Lintas', value: 'rambu' },
+  { label: 'Lampu PJU', value: 'lampu_jalan' },
   { label: 'Marka Jalan', value: 'marka_jalan' },
-  { label: 'Drainase', value: 'drainase' },
-  { label: 'Trotoar', value: 'trotoar' },
-  { label: 'Jembatan', value: 'jembatan' },
+  { label: 'Fasilitas Pejalan Kaki', value: 'fasilitas_pejalan_kaki' },
+  { label: 'Halte / Fasilitas Angkutan', value: 'halte' },
 ] as const
 
 export const REPORT_STATUSES = [

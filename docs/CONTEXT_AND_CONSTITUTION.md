@@ -25,15 +25,15 @@
 ## 1. Project Context
 
 ### Apa ini?
-**FixMyRoad** adalah platform *civic tech* berbasis web yang menjembatani warga dan Dinas PU Kabupaten Lombok Tengah dalam penanganan kerusakan infrastruktur dan fasilitas jalan raya. Warga melapor via foto + GPS untuk berbagai kategori kerusakan (jalan berlubang, rambu, lampu jalan, drainase, dll), Dinas PU mengelola dan mengupdate status perbaikan secara transparan.
+**FixMyRoad** adalah platform *civic tech* berbasis web yang menlainnyai warga dan Dinas Perhubungan Kabupaten Lombok Tengah dalam penanganan kerusakan fasilitas lalu lintas. Warga melapor via foto + GPS untuk berbagai kategori kerusakan (traffic light, rambu, lampu jalan, halte, dll), Dinas Perhubungan mengelola dan mengupdate status perbaikan secara transparan.
 
 ### Kenapa dibangun?
 | Masalah | Fakta |
 |---------|-------|
-| Pelaporan masih manual | Via telepon, WA, atau datang langsung ke kantor Dinas PU Praya |
+| Pelaporan masih manual | Via telepon, WA, atau datang langsung ke kantor Dinas Perhubungan Praya |
 | Tidak ada transparansi | Warga tidak tahu apakah laporan ditindaklanjuti |
 | Data tidak terpusat | Dinas tidak bisa prioritisasi berdasarkan data |
-| Cakupan sempit | Tidak ada kanal untuk laporan rambu, lampu jalan, drainase, dll |
+| Cakupan sempit | Tidak ada kanal untuk laporan rambu, lampu jalan, fasilitas_pejalan_kaki, dll |
 | Beban jalan meningkat | Pembangunan KEK Mandalika menambah volume kendaraan di jalan lokal |
 | Warga apatis | Karena tidak ada feedback loop yang jelas |
 
@@ -42,7 +42,7 @@
 |------|-------|-------|
 | `public` | Pengunjung tanpa login | Lihat peta & laporan |
 | `reporter` | Warga yang login | Buat & track laporan |
-| `officer` | Petugas Dinas PU | Kelola laporan wilayahnya |
+| `officer` | Petugas Dinas Perhubungan | Kelola laporan wilayahnya |
 | `admin` | Admin internal | Akses penuh sistem |
 
 ---
@@ -295,7 +295,7 @@ fixmyroad/
 interface ReportCardProps {
   id: string
   title: string
-  category: 'jalan_rusak' | 'rambu' | 'lampu_jalan' | 'marka_jalan' | 'drainase' | 'trotoar' | 'jembatan' | 'lainnya'
+  category: 'traffic_light' | 'rambu' | 'lampu_jalan' | 'marka_jalan' | 'fasilitas_pejalan_kaki' | 'halte' | 'lainnya' | 'lainnya'
   status: 'menunggu' | 'diverifikasi' | 'diproses' | 'selesai' | 'ditolak'
   severity: 'ringan' | 'sedang' | 'berat'
   createdAt: Date
@@ -509,10 +509,10 @@ DELETE /api/reports/:id       Auth: admin
 
 | Term | Definisi |
 |------|----------|
-| **Laporan** | Satu entry pelaporan kerusakan fasilitas jalan raya yang dibuat warga |
-| **Kategori** | Jenis fasilitas yang rusak: jalan_rusak, rambu, lampu_jalan, marka_jalan, drainase, trotoar, jembatan, lainnya |
+| **Laporan** | Satu entry pelaporan kerusakan fasilitas perlengkapan jalan yang dibuat warga |
+| **Kategori** | Jenis fasilitas lalu lintas yang rusak: traffic_light, rambu, lampu_jalan, marka_jalan, fasilitas_pejalan_kaki, halte, lainnya |
 | **Reporter** | Warga yang membuat laporan (role: `reporter`) |
-| **Officer** | Petugas Dinas PU yang mengelola laporan wilayahnya (role: `officer`) |
+| **Officer** | Petugas Dinas Perhubungan yang mengelola laporan wilayahnya (role: `officer`) |
 | **Wilayah** | Unit administratif kabupaten/kota — scope kerja satu officer |
 | **Severity** | Tingkat kerusakan: `ringan`, `sedang`, `berat` |
 | **Status** | State lifecycle laporan: `menunggu` → `diverifikasi` → `diproses` → `selesai` |

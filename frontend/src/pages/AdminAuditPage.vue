@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { FileClock, Search, ShieldAlert, CheckCircle2, User, UserCog, Activity } from 'lucide-vue-next'
+import { FileClock, Search, ShieldAlert, CheckCircle2, UserCog, Activity } from 'lucide-vue-next'
 import InputText from 'primevue/inputtext'
 import Paginator from 'primevue/paginator'
 import { api, errorMessage } from '../services/api'

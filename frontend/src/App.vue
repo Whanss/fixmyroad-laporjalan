@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
 import Toast from 'primevue/toast'
 import ConfirmDialog from 'primevue/confirmdialog'
-import Button from 'primevue/button'
 import { LogOut } from 'lucide-vue-next'
 </script>
 

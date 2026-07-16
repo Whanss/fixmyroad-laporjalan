@@ -13,31 +13,28 @@ const props = defineProps<{
 
 const getToneClasses = () => {
   switch (props.tone) {
-    case 'navy': return 'bg-slate-900 text-white border-slate-800 shadow-slate-900/20 hover:shadow-slate-900/40 hover:border-slate-700 hover:shadow-[0_0_20px_rgba(15,23,42,0.3)]'
-    case 'yellow': return 'bg-amber-50 border-amber-100 text-amber-900 shadow-amber-900/5 hover:shadow-amber-900/10 hover:border-amber-300 hover:shadow-[0_0_20px_rgba(245,158,11,0.2)]'
-    case 'green': return 'bg-emerald-50 border-emerald-100 text-emerald-900 shadow-emerald-900/5 hover:shadow-emerald-900/10 hover:border-emerald-300 hover:shadow-[0_0_20px_rgba(16,185,129,0.2)]'
-    case 'primary': return 'bg-primary-50 border-primary-100 text-primary-900 shadow-primary-900/5 hover:shadow-primary-900/10 hover:border-primary-300 hover:shadow-[0_0_20px_rgba(20,184,166,0.2)]'
-    default: return 'bg-white border-slate-200 text-slate-900 shadow-slate-900/5 hover:shadow-slate-900/10 hover:border-slate-300'
+    case 'navy': return 'stat-glow-navy border-l-4 border-l-blue-400'
+    case 'yellow': return 'stat-glow-yellow border-l-4 border-l-amber-500'
+    case 'green': return 'stat-glow-green border-l-4 border-l-emerald-500'
+    case 'primary': return 'stat-glow-primary border-l-4 border-l-blue-500'
+    default: return 'stat-glow-plain border-l-4 border-l-slate-300'
   }
 }
 
 const getIconClasses = () => {
   switch (props.tone) {
-    case 'navy': return 'bg-slate-800 text-slate-300'
-    case 'yellow': return 'bg-amber-100 text-amber-600'
-    case 'green': return 'bg-emerald-100 text-emerald-600'
-    case 'primary': return 'bg-primary-100 text-primary-600'
-    default: return 'bg-slate-100 text-slate-500'
+    case 'navy': return 'bg-blue-800/80 text-blue-200 border border-blue-600/60'
+    case 'yellow': return 'bg-amber-100 text-amber-600 border border-amber-200/80'
+    case 'green': return 'bg-emerald-100 text-emerald-600 border border-emerald-200/80'
+    case 'primary': return 'bg-blue-100 text-blue-600 border border-blue-200/80'
+    default: return 'bg-slate-100 text-slate-600 border border-slate-200'
   }
 }
 
 const getNoteClasses = () => {
   switch (props.tone) {
-    case 'navy': return 'text-slate-400'
-    case 'yellow': return 'text-amber-700/70'
-    case 'green': return 'text-emerald-700/70'
-    case 'primary': return 'text-primary-700/70'
-    default: return 'text-slate-500'
+    case 'navy': return 'text-blue-200 font-normal'
+    default: return 'text-slate-500 font-normal'
   }
 }
 
@@ -48,13 +45,12 @@ const parsedValueInfo = computed(() => {
   }
   
   if (typeof val === 'string') {
-    // e.g., "75%" or "1.5 Jam" or "100"
     const numMatch = val.match(/^([0-9.]+)(.*)$/)
     if (numMatch) {
       return { 
         isNumeric: true, 
         num: parseFloat(numMatch[1]), 
-        suffix: numMatch[2] // keep space and unit if exists
+        suffix: numMatch[2]
       }
     }
   }
@@ -64,11 +60,11 @@ const parsedValueInfo = computed(() => {
 </script>
 
 <template>
-  <article :class="['rounded-2xl p-6 border shadow-sm transition-all duration-300 hover:-translate-y-1.5', getToneClasses()]">
-    <div class="flex items-start justify-between">
-      <div>
-        <span class="text-sm font-semibold opacity-80 uppercase tracking-wider mb-1 block">{{ label }}</span>
-        <strong class="text-4xl font-black block mt-2">
+  <article :class="[getToneClasses()]">
+    <div class="flex items-start justify-between gap-4">
+      <div class="flex-1 min-w-0">
+        <span class="text-xs font-semibold text-slate-500 capitalize tracking-normal mb-1.5 block truncate" :class="{ 'text-blue-200': tone === 'navy' }">{{ label }}</span>
+        <strong class="text-3xl font-extrabold block tracking-tight">
           <AnimatedCounter 
             v-if="parsedValueInfo.isNumeric" 
             :value="parsedValueInfo.num" 
@@ -76,10 +72,10 @@ const parsedValueInfo = computed(() => {
           />
           <template v-else>{{ value }}</template>
         </strong>
-        <small v-if="note" :class="['block mt-3 text-xs font-medium', getNoteClasses()]">{{ note }}</small>
+        <small v-if="note" :class="['block mt-2 text-xs truncate', getNoteClasses()]">{{ note }}</small>
       </div>
-      <span v-if="icon" :class="['w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110', getIconClasses()]">
-        <component :is="icon" :size="24" />
+      <span v-if="icon" :class="['w-12 h-12 flex items-center justify-center shrink-0 rounded-2xl shadow-2xs', getIconClasses()]">
+        <component :is="icon" :size="22" />
       </span>
     </div>
   </article>

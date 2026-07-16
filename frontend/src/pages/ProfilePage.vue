@@ -6,7 +6,7 @@ import { api, errorMessage } from '../services/api'
 import { useToast } from 'primevue/usetoast'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import { Camera, Save, UserRound, ArrowLeft, Loader2, ShieldCheck, Mail, Phone, MapPin } from 'lucide-vue-next'
+import { Camera, Save, UserRound, ArrowLeft, Loader2, ShieldCheck, Mail } from 'lucide-vue-next'
 import PageHeader from '../components/PageHeader.vue'
 
 const auth = useAuthStore()
@@ -19,31 +19,47 @@ const error = ref('')
 
 const form = ref({
   fullName: '',
+  email: '',
   phone: '',
+  role: '',
+  regionName: ''
 })
 
-const fileInput = ref<HTMLInputElement | null>(null)
 const uploadLoading = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
 
-onMounted(async () => {
+onMounted(() => {
+  if (auth.user) {
+    form.value.fullName = auth.user.fullName || ''
+    form.value.email = auth.user.email || ''
+    form.value.role = auth.user.role || ''
+  }
+  fetchProfileDetails()
+})
+
+async function fetchProfileDetails() {
   loading.value = true
   try {
     const response = await api.get('/profile')
     const data = response.data.data
-    form.value.fullName = data.fullName || ''
-    form.value.phone = data.phone || ''
+    if (data.regionName) {
+      form.value.regionName = data.regionName
+    }
+    if (data.phone) {
+      form.value.phone = data.phone
+    }
   } catch (err) {
-    error.value = errorMessage(err)
+    console.error(err)
   } finally {
     loading.value = false
   }
-})
+}
 
 async function saveProfile() {
   saving.value = true
   error.value = ''
   try {
-    const response = await api.patch('/profile', form.value)
+    await api.patch('/profile', form.value)
     if (auth.user) {
       auth.user.fullName = form.value.fullName
     }

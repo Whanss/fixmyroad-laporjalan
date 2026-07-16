@@ -8,7 +8,11 @@ export type ReportCategory =
   | 'drainase'
   | 'trotoar'
   | 'jembatan'
+  | 'traffic_light'
+  | 'fasilitas_pejalan_kaki'
+  | 'halte'
   | 'lainnya'
+  | string
 
 export interface User {
   id: string
@@ -16,6 +20,7 @@ export interface User {
   email: string
   role: UserRole
   regionId: string | null
+  avatarUrl?: string | null
 }
 
 export interface Region {
@@ -31,17 +36,25 @@ export interface Report {
   title: string
   description: string | null
   category: ReportCategory
-  severity: 'ringan' | 'sedang' | 'berat'
+  severity: 'ringan' | 'sedang' | 'berat' | string
+  severityLevel?: 'ringan' | 'sedang' | 'berat' | string
   status: ReportStatus
   lat: number
   lng: number
   address: string | null
+  locationDesc?: string | null
   regionName: string | null
   coverUrl: string | null
   upvoteCount: number
   isUpvoted?: boolean
   createdAt: string
   rejectReason?: string | null
+  reporter?: {
+    id?: string
+    name?: string
+    fullName?: string
+    avatarUrl?: string | null
+  }
   photos?: Array<{ id: string; url: string; type: 'before' | 'after'; isCover: boolean }>
   history?: Array<{
     oldStatus: ReportStatus | null
@@ -49,6 +62,16 @@ export interface Report {
     note: string | null
     createdAt: string
   }>
+}
+
+export interface Notification {
+  id: string | number
+  title: string
+  message: string
+  isRead?: boolean
+  read?: boolean
+  reportId?: string | number
+  createdAt: string
 }
 
 export interface ReportComment {

@@ -1,5 +1,5 @@
 # 📋 Product Requirement Document
-## FixMyRoad — Civic Tech Platform Pelaporan Infrastruktur Jalan
+## FixMyRoad — Civic Tech Platform Pelaporan fasilitas perlengkapan jalan
 
 ---
 
@@ -26,13 +26,13 @@
 
 ## 1. Executive Summary
 
-**FixMyRoad** adalah platform *civic tech* berbasis web yang menjembatani warga dan pemerintah daerah dalam penanganan kerusakan infrastruktur dan fasilitas jalan raya di Kabupaten Lombok Tengah. Warga dapat melaporkan berbagai jenis kerusakan — mulai dari jalan berlubang, rambu hilang, lampu jalan mati, hingga drainase tersumbat — menggunakan foto + GPS, dan Dinas PU dapat mengelola, memverifikasi, serta mengupdate status perbaikan secara transparan.
+**FixMyRoad** adalah platform *civic tech* berbasis web yang menlainnyai warga dan pemerintah daerah dalam penanganan kerusakan fasilitas perlengkapan jalan di Kabupaten Lombok Tengah. Warga dapat melaporkan berbagai jenis kerusakan — mulai dari rambu rusak, rambu hilang, lampu jalan mati, hingga lampu PJU mati — menggunakan foto + GPS, dan Dinas Perhubungan dapat mengelola, memverifikasi, serta mengupdate status perbaikan secara transparan.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        CORE VALUE LOOP                          │
 │                                                                 │
-│   Warga             Platform              Dinas PU              │
+│   Warga             Platform              Dinas Perhubungan              │
 │   Lapor  ────────►  Routing  ──────────►  Terima                │
 │     ▲               Otomatis              Update                │
 │     │                                       │                   │
@@ -55,12 +55,12 @@
 | Tidak ada sistem tracking status | Warga tidak tahu apakah laporan ditindaklanjuti |
 | Data kerusakan tidak terpusat | Dinas kesulitan prioritisasi dan alokasi anggaran |
 | Tidak ada bukti visual yang terstandarisasi | Verifikasi laporan lambat dan subjektif |
-| Cakupan laporan hanya jalan berlubang | Fasilitas lain (rambu, lampu, drainase) tidak terdata |
+| Cakupan laporan hanya rambu rusak | Fasilitas lain (rambu, lampu, fasilitas_pejalan_kaki) tidak terdata |
 
 ### 2.2 Root Cause Analysis
 
 ```
-Fasilitas jalan raya rusak / tidak berfungsi
+Fasilitas perlengkapan jalan rusak / tidak berfungsi
          │
          ├─── Laporan tidak sampai ke pejabat yang berwenang
          │         └─── Tidak ada kanal digital yang terintegrasi
@@ -69,7 +69,7 @@ Fasilitas jalan raya rusak / tidak berfungsi
          │         └─── Tidak ada data kategori, severity, dan lokasi yang akurat
          │
          ├─── Cakupan laporan terbatas
-         │         └─── Warga hanya bisa lapor jalan berlubang, bukan rambu/lampu/drainase
+         │         └─── Warga hanya bisa lapor rambu rusak, bukan rambu/lampu/fasilitas_pejalan_kaki
          │
          └─── Warga apatis melapor
                    └─── Tidak ada feedback loop — laporan sebelumnya tidak ditindaklanjuti
@@ -77,7 +77,7 @@ Fasilitas jalan raya rusak / tidak berfungsi
 
 ### 2.3 Opportunity Statement
 
-> *"Jika warga Lombok Tengah bisa melapor kerusakan infrastruktur jalan dalam < 2 menit — baik itu jalan berlubang, rambu hilang, lampu mati, maupun drainase tersumbat — dan jika Dinas PU Lombok Tengah punya dashboard terpusat untuk semua laporan di wilayahnya, maka waktu respons perbaikan bisa dipotong dari rata-rata 30+ hari menjadi < 7 hari."*
+> *"Jika warga Lombok Tengah bisa melapor kerusakan fasilitas perlengkapan jalan dalam < 2 menit — baik itu rambu rusak, rambu hilang, lampu mati, maupun lampu PJU mati — dan jika Dinas Perhubungan Lombok Tengah punya dashboard terpusat untuk semua laporan di wilayahnya, maka waktu respons perbaikan bisa dipotong dari rata-rata 30+ hari menjadi < 7 hari."*
 
 ---
 
@@ -145,12 +145,12 @@ Fasilitas jalan raya rusak / tidak berfungsi
 └─────────────────────────────────────────────────────┘
 ```
 
-### 👤 Persona 2 — Pak Haerul *(Officer Dinas PU)*
+### 👤 Persona 2 — Pak Haerul *(Officer Dinas Perhubungan)*
 
 ```
 ┌─────────────────────────────────────────────────────┐
 │  Haerul Anwar, 44 tahun                             │
-│  Staf teknis Dinas PU Kabupaten Lombok Tengah       │
+│  Staf teknis Dinas Perhubungan Kabupaten Lombok Tengah       │
 ├─────────────────────────────────────────────────────┤
 │  PAIN POINTS                                        │
 │  • Terima laporan dari banyak sumber (WA, telpon,   │
@@ -219,19 +219,17 @@ Fasilitas jalan raya rusak / tidak berfungsi
 | F12 | Drag pin untuk koreksi lokasi GPS | `P2` | |
 
 ### 5.1.1 Kategori Laporan
-
 | Kategori | Contoh Kerusakan | Icon |
-|----------|-----------------|------|
-| `jalan_rusak` | Jalan berlubang, aspal terkelupas, jalan amblas | 🕳️ |
-| `rambu` | Rambu hilang, rambu rusak, rambu tertutup pohon | 🚧 |
-| `lampu_jalan` | Lampu mati, tiang lampu miring/roboh | 💡 |
-| `marka_jalan` | Marka tidak terlihat, zebra cross hilang | 🛣️ |
-| `drainase` | Got tersumbat, tutup got hilang/rusak, banjir jalan | 🌊 |
-| `trotoar` | Trotoar rusak, trotoar dipakai PKL | 🚶 |
-| `jembatan` | Jembatan rusak, pagar jembatan roboh | 🌉 |
-| `lainnya` | Kerusakan fasilitas jalan yang tidak masuk kategori di atas | 📋 |
+|---|---|---|
+| `traffic_light` | Lampu merah mati, error, atau pecah | 🚦 |
+| `rambu` | Rambu patah, hilang, pudar, tertutup pohon | 🛑 |
+| `lampu_jalan` | PJU mati, tiang miring/roboh, kabel menjuntai | 💡 |
+| `marka_jalan` | Garis jalan hilang/pudar, zebra cross tidak terlihat | ➖ |
+| `fasilitas_pejalan_kaki` | Trotoar berkerusakan, fasilitas difabel rusak, zebra cross rusak | 🚶 |
+| `halte` | Atap halte bocor, kursi rusak, halte kotor/roboh | 🚏 |
+| `lainnya` | Kerusakan fasilitas lalu lintas yang tidak masuk kategori di atas | 📋 |
 
-### 5.2 Fitur Dinas PU (Officer)
+### 5.2 Fitur Dinas Perhubungan (Officer)
 
 | ID | Fitur | Prioritas | Notes |
 |----|-------|:---------:|-------|
@@ -276,7 +274,7 @@ Fasilitas jalan raya rusak / tidak berfungsi
 |----|-----------|---------------------|
 | US-06 | Sebagai **warga**, saya ingin **melihat status laporan saya dan histori perubahannya** | Timeline status tampil kronologis dengan timestamp |
 | US-07 | Sebagai **warga**, saya ingin **mendapat notifikasi saat status berubah** | Badge notifikasi muncul di navbar; klik masuk ke detail laporan |
-| US-08 | Sebagai **warga**, saya ingin **filter peta berdasarkan kategori** agar saya bisa lihat laporan rambu/lampu/drainase secara terpisah | Checkbox filter kategori di pojok peta; marker berubah sesuai filter |
+| US-08 | Sebagai **warga**, saya ingin **filter peta berdasarkan kategori** agar saya bisa lihat laporan rambu/lampu/fasilitas_pejalan_kaki secara terpisah | Checkbox filter kategori di pojok peta; marker berubah sesuai filter |
 | US-09 | Sebagai **warga**, saya ingin **melihat foto sebelum dan sesudah perbaikan** sebagai bukti bahwa laporan ditindaklanjuti | Tab before/after tersedia di detail laporan jika foto after sudah diupload |
 
 ### 🗂️ Epic 3: Manajemen Dinas
@@ -428,13 +426,13 @@ Fasilitas jalan raya rusak / tidak berfungsi
 
 #### Category Colors (Marker Peta)
 ```
-jalan_rusak  ──► Red     #DC2626
+traffic_light  ──► Red     #DC2626
 rambu        ──► Orange  #F97316
 lampu_jalan  ──► Yellow  #EAB308
 marka_jalan  ──► Blue    #3B82F6
-drainase     ──► Cyan    #06B6D4
-trotoar      ──► Purple  #8B5CF6
-jembatan     ──► Brown   #92400E
+fasilitas_pejalan_kaki     ──► Cyan    #06B6D4
+halte      ──► Purple  #8B5CF6
+lainnya     ──► Brown   #92400E
 lainnya      ──► Gray    #6B7280
 ```
 

@@ -47,7 +47,7 @@
 |------|-------|-------|-------------|
 | `public` | Pengunjung tanpa login | Read-only data publik | — |
 | `reporter` | Warga yang register | Laporan sendiri + interaksi | Self-register |
-| `officer` | Petugas Dinas PU | Laporan di wilayah assigned | Admin |
+| `officer` | Petugas Dinas Perhubungan | Laporan di wilayah assigned | Admin |
 | `admin` | Admin sistem internal | Seluruh sistem | Hardcoded / admin lain |
 
 ---
@@ -114,7 +114,7 @@
 
 ---
 
-## 4. Officer (Petugas Dinas PU)
+## 4. Officer (Petugas Dinas Perhubungan)
 
 > Di-assign ke satu `region_id` oleh Admin. **Hanya bisa akses laporan di wilayahnya sendiri.**
 
@@ -334,12 +334,12 @@ export function isTransitionAllowed(
 ✅ VISIBLE TO PUBLIC (tanpa login)
 ├── Judul laporan
 ├── Deskripsi
-├── Kategori fasilitas (jalan_rusak, rambu, lampu_jalan, dll)
+├── Kategori fasilitas (traffic_light, rambu, lampu_jalan, dll)
 ├── Severity (ringan/sedang/berat)
 ├── Foto before & after
 ├── Koordinat + alamat
 ├── Status saat ini
-├── Timeline status (tanpa nama actor — hanya "Dinas PU")
+├── Timeline status (tanpa nama actor — hanya "Dinas Perhubungan")
 ├── Jumlah upvote
 └── Tanggal dibuat & diupdate
 

@@ -1,24 +1,35 @@
+# ========================================
 # Dependencies
+# ========================================
 node_modules/
 .pnp
 .pnp.js
 
-# Environment Variables
+# ========================================
+# Environment Variables (JANGAN di-push!)
+# ========================================
 .env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
 backend/.env
+frontend/.env
 
-# Build outputs
+# ========================================
+# Build Outputs
+# ========================================
 dist/
 dist-ssr/
 build/
 backend/dist/
+frontend/dist/
+*.tsbuildinfo
 
+# ========================================
 # Logs
-logs
+# ========================================
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -26,25 +37,61 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Uploaded Files / Storage (Keep the folder but ignore contents)
+# ========================================
+# Uploaded Files / Storage
+# (folder tetap ada, isi file diabaikan)
+# ========================================
 backend/storage/report-photos/*
 !backend/storage/report-photos/.gitkeep
+backend/storage/avatars/*
+!backend/storage/avatars/.gitkeep
 backend/uploads/*
 !backend/uploads/.gitkeep
 
-# Editor directories and files
+# ========================================
+# Editor / IDE
+# ========================================
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+!.vscode/settings.json
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# Testing
-coverage/
+# ========================================
+# OS Generated Files
+# ========================================
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 
-# Misc
+# ========================================
+# Testing & Coverage
+# ========================================
+coverage/
+*.lcov
+.nyc_output/
+
+# ========================================
+# Cache & Misc
+# ========================================
 .npm-cache/
+.cache/
+.parcel-cache/
+.eslintcache
+*.tgz
+
+# ========================================
+# Gemini / AI Agent Files (tidak perlu di repo)
+# ========================================
+.agents/
+.gemini/
+skills/
+s.md
+AKUN-DEMO.md

@@ -21,6 +21,10 @@ const AdminRegionsPage = () => import('../pages/AdminRegionsPage.vue')
 const AdminAuditPage = () => import('../pages/AdminAuditPage.vue')
 const NotFoundPage = () => import('../pages/NotFoundPage.vue')
 const ProfilePage = () => import('../pages/ProfilePage.vue')
+const MapPage = () => import('../pages/MapPage.vue')
+const PublicReportsPage = () => import('../pages/PublicReportsPage.vue')
+const HelpPage = () => import('../pages/HelpPage.vue')
+const ContactPage = () => import('../pages/ContactPage.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -39,6 +43,10 @@ const router = createRouter({
       component: PublicLayout,
       children: [
         { path: '', component: HomePage },
+        { path: 'laporan-publik', component: PublicReportsPage },
+        { path: 'peta-laporan', component: MapPage },
+        { path: 'panduan', component: HelpPage },
+        { path: 'kontak', component: ContactPage },
         { path: 'reports/:id', component: ReportDetailPage },
       ],
     },

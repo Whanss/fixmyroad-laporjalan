@@ -325,8 +325,8 @@ const getStepIndex = (status: string) => {
 
               <!-- Before Card -->
               <article class="bg-white rounded-3xl shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden flex flex-col group/card">
-                <header class="p-5 bg-slate-50/80 backdrop-blur-sm flex items-center gap-4 border-b border-slate-100 relative z-10">
-                  <div class="w-12 h-12 rounded-2xl bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 border border-white shadow-sm">
+                <header class="p-5 bg-slate-100 flex items-center gap-4 border-b border-slate-200 relative z-10">
+                  <div class="w-12 h-12 rounded-2xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 border border-slate-300 shadow-sm">
                     <UserRound :size="24" />
                   </div>
                   <div class="flex-1">
@@ -360,8 +360,8 @@ const getStepIndex = (status: string) => {
 
               <!-- After Card -->
               <article class="bg-white rounded-3xl shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden flex flex-col group/card">
-                <header class="p-5 bg-emerald-50/80 backdrop-blur-sm flex items-center gap-4 border-b border-emerald-100 relative z-10">
-                  <div class="w-12 h-12 rounded-2xl bg-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 border border-white shadow-sm">
+                <header class="p-5 bg-emerald-100 flex items-center gap-4 border-b border-emerald-200 relative z-10">
+                  <div class="w-12 h-12 rounded-2xl bg-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-300 shadow-sm">
                     <Wrench :size="24" />
                   </div>
                   <div class="flex-1">
@@ -441,8 +441,10 @@ const getStepIndex = (status: string) => {
             <div class="h-[350px] relative z-0">
               <LMap :zoom="16" :center="[Number(report.lat), Number(report.lng)]" :use-global-leaflet="false" class="z-0">
                 <LTileLayer
-                  url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-                  attribution='&copy; OpenStreetMap &copy; CARTO'
+                  url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  :max-zoom="19"
+                  :keep-buffer="8"
+                  attribution='&copy; OpenStreetMap contributors'
                 />
                 <LMarker :lat-lng="[Number(report.lat), Number(report.lng)]" :icon="customIcon">
                   <LPopup :options="{ className: 'custom-popup' }">
@@ -605,7 +607,7 @@ const getStepIndex = (status: string) => {
   <!-- Photo Preview Dialog -->
   <Dialog :visible="Boolean(previewPhoto)" modal :show-header="false" :style="{ width: '800px', maxWidth: '95vw', padding: 0 }" :content-style="{ padding: 0 }" class="overflow-hidden bg-transparent shadow-none" @update:visible="previewPhoto = null">
     <div class="relative bg-slate-900 rounded-3xl overflow-hidden shadow-2xl ring-1 ring-white/10">
-      <button type="button" @click="previewPhoto = null" class="absolute top-4 right-4 z-20 w-12 h-12 bg-black/40 hover:bg-black/60 rounded-full text-white flex items-center justify-center backdrop-blur-md transition-all hover:scale-110 border border-white/10">
+      <button type="button" @click="previewPhoto = null" class="absolute top-4 right-4 z-20 w-12 h-12 bg-black hover:bg-slate-800 rounded-full text-white flex items-center justify-center transition-all hover:scale-110 border-2 border-white shadow-lg">
         <X :size="24" />
       </button>
       <div class="relative max-h-[85vh] flex items-center justify-center bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]">

@@ -83,7 +83,8 @@ const getRoleClass = (r: string) => {
   return 'bg-slate-100 text-slate-700 border-slate-200'
 }
 
-const getAvatarGradient = (id: number) => {
+const getAvatarGradient = (id: string | number) => {
+  const num = typeof id === 'number' ? id : (String(id).charCodeAt(0) + (String(id).charCodeAt(String(id).length - 1) || 0))
   const gradients = [
     'from-teal-400 to-emerald-500',
     'from-blue-400 to-indigo-500',
@@ -91,7 +92,7 @@ const getAvatarGradient = (id: number) => {
     'from-amber-400 to-orange-500',
     'from-rose-400 to-red-500'
   ]
-  return gradients[id % gradients.length]
+  return gradients[Math.abs(num) % gradients.length]
 }
 </script>
 

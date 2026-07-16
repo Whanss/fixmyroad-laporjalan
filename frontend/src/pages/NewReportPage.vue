@@ -11,13 +11,10 @@ import { api, errorMessage } from '../services/api'
 import type { Region } from '../types'
 import CameraCapture from '../components/CameraCapture.vue'
 
-import { useToast } from 'primevue/usetoast'
-
 import { LMap, LTileLayer, LMarker, LPopup } from '@vue-leaflet/vue-leaflet'
 import L from 'leaflet'
 
 const router = useRouter()
-const toast = useToast()
 const loading = ref(false)
 const locating = ref(false)
 const error = ref('')
@@ -25,6 +22,39 @@ const regions = ref<Region[]>([])
 const photos = ref<File[]>([])
 const previews = ref<string[]>([])
 const step = ref(1) // 1: Foto, 2: Lokasi, 3: Detail
+const mapRef = ref<any>(null)
+
+function onMapReady() {
+  setTimeout(() => {
+    if (mapRef.value && mapRef.value.leafletObject) {
+      mapRef.value.leafletObject.invalidateSize()
+    }
+    window.dispatchEvent(new Event('resize'))
+  }, 100)
+}
+
+async function reverseGeocodeCoords(lat: number, lng: number) {
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`, { signal: AbortSignal.timeout(5000) })
+    if (res.ok) {
+      const data = await res.json()
+      if (data && data.address) {
+        const addr = data.address
+        const villageOrRoad = addr.village || addr.suburb || addr.town || addr.road || addr.hamlet || data.name || ''
+        const district = addr.county || addr.city_district || addr.state_district || ''
+        if (villageOrRoad && district && villageOrRoad !== district) {
+          form.value.address = `${villageOrRoad}, ${district}`
+        } else if (data.display_name) {
+          const parts = data.display_name.split(',').map((p: string) => p.trim())
+          form.value.address = parts.slice(0, 3).join(', ').replace(/, Propinsi Nusa Tenggara Barat|, Nusa Tenggara Barat/gi, '')
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Reverse geocode failed:', err)
+  }
+}
+
 
 const cameraVisible = ref(false)
 const isMobile = ref(false)
@@ -126,34 +156,93 @@ function onMapClick(e: any) {
   if (e && e.latlng) {
     form.value.lat = e.latlng.lat.toFixed(8)
     form.value.lng = e.latlng.lng.toFixed(8)
+    reverseGeocodeCoords(e.latlng.lat, e.latlng.lng)
   }
 }
 
-function locate() {
+async function locate() {
   error.value = ''
+  locating.value = true
+
+  const fallbackToIpGeo = async (reasonText?: string) => {
+    try {
+      console.info('Attempting Tier 3: IP-based Geolocation fallback...')
+      const res = await fetch('https://get.geojs.io/v1/ip/geo.json', { signal: AbortSignal.timeout(6000) })
+      if (res.ok) {
+        const data = await res.json()
+        if (data && data.latitude && data.longitude) {
+          const ipLat = parseFloat(data.latitude)
+          const ipLng = parseFloat(data.longitude)
+          // Cek apakah koordinat IP berada di sekitar Pulau Lombok / NTB (Lat: -9.1 s/d -8.0, Lng: 115.5 s/d 117.5)
+          const isNearLombok = !isNaN(ipLat) && !isNaN(ipLng) && ipLat >= -9.1 && ipLat <= -8.0 && ipLng >= 115.5 && ipLng <= 117.5
+
+          if (!isNearLombok) {
+            // Jika ISP mengarahkan IP ke Surabaya/Jakarta (karena diuji di PC tanpa GPS), tetapkan ke pusat Lombok Tengah
+            form.value.lat = '-8.71950000'
+            form.value.lng = '116.27060000'
+            locating.value = false
+            error.value = `${reasonText || 'GPS perangkat timeout.'} Karena pengujian di PC/jaringan lokal, alamat IP terdeteksi di Surabaya/luar NTB. Koordinat awal disetel ke pusat Lombok Tengah (-8.7195, 116.2706). Silakan klik/geser titik di peta.`
+            reverseGeocodeCoords(-8.7195, 116.2706)
+            return
+          }
+
+          form.value.lat = ipLat.toFixed(8)
+          form.value.lng = ipLng.toFixed(8)
+          locating.value = false
+          error.value = `${reasonText || 'GPS perangkat timeout.'} Lokasi telah diisi otomatis berdasarkan perkiraan jaringan internet (IP Geolocation). Silakan klik/geser di peta untuk penyesuaian tepat di titik kerusakan.`
+          reverseGeocodeCoords(ipLat, ipLng)
+          return
+        }
+      }
+    } catch (e) {
+      console.warn('IP Geolocation fallback failed:', e)
+    }
+    // Jika semua fallback gagal / offline, set langsung ke pusat Lombok Tengah
+    form.value.lat = '-8.71950000'
+    form.value.lng = '116.27060000'
+    locating.value = false
+    error.value = `${reasonText || 'GPS perangkat tidak merespon.'} Koordinat disetel ke pusat Lombok Tengah (-8.7195, 116.2706). Silakan klik langsung pada peta untuk menentukan titik kerusakan.`
+    reverseGeocodeCoords(-8.7195, 116.2706)
+  }
+
   if (!navigator.geolocation) {
-    error.value = 'Browser ini tidak mendukung GPS.'
+    await fallbackToIpGeo('Browser ini tidak menduking API GPS.')
     return
   }
-  locating.value = true
+
+  const onSuccess = (position: GeolocationPosition) => {
+    form.value.lat = position.coords.latitude.toFixed(8)
+    form.value.lng = position.coords.longitude.toFixed(8)
+    locating.value = false
+    reverseGeocodeCoords(position.coords.latitude, position.coords.longitude)
+  }
+
+  // Tier 2: Low accuracy (WiFi / Cell Tower / Network) with 5s timeout
+  const tryLowAccuracy = () => {
+    console.info('Attempting Tier 2: Low accuracy / Network geolocation...')
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
+      async (err) => {
+        console.warn('Tier 2 Geolocation failed:', err)
+        let msg = 'Sinyal GPS/Lokasi tidak merespon.'
+        if (err.code === 1) msg = 'Akses lokasi ditolak oleh browser.'
+        else if (err.code === 2) msg = 'Sinyal GPS/Lokasi perangkat tidak tersedia.'
+        else if (err.code === 3) msg = 'Pencarian lokasi perangkat timeout.'
+        await fallbackToIpGeo(msg)
+      },
+      { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 },
+    )
+  }
+
+  // Tier 1: High accuracy (GPS hardware) with 6s timeout
+  console.info('Attempting Tier 1: High accuracy GPS...')
   navigator.geolocation.getCurrentPosition(
-    (position) => {
-      form.value.lat = position.coords.latitude.toFixed(8)
-      form.value.lng = position.coords.longitude.toFixed(8)
-      locating.value = false
+    onSuccess,
+    (highAccErr) => {
+      console.warn('Tier 1 High accuracy GPS failed/timed out, switching to Tier 2...', highAccErr)
+      tryLowAccuracy()
     },
-    (err) => {
-      console.warn('Geolocation Error:', err)
-      if (err.code === 1) {
-        error.value = 'Akses lokasi ditolak. Mohon klik ikon gembok di URL bar dan izinkan akses lokasi.'
-      } else if (err.code === 3) {
-        error.value = 'Pencarian lokasi memakan waktu terlalu lama. Silakan coba lagi.'
-      } else {
-        error.value = 'Lokasi tidak dapat dibaca. Izinkan akses GPS atau isi koordinat manual.'
-      }
-      locating.value = false
-    },
-    { enableHighAccuracy: false, timeout: 15000 },
+    { enableHighAccuracy: true, timeout: 6000, maximumAge: 10000 },
   )
 }
 
@@ -165,6 +254,18 @@ function nextStep() {
       return
     }
     step.value = 2
+    setTimeout(() => {
+      if (mapRef.value && mapRef.value.leafletObject) {
+        mapRef.value.leafletObject.invalidateSize()
+      }
+      window.dispatchEvent(new Event('resize'))
+    }, 150)
+    setTimeout(() => {
+      if (mapRef.value && mapRef.value.leafletObject) {
+        mapRef.value.leafletObject.invalidateSize()
+      }
+      window.dispatchEvent(new Event('resize'))
+    }, 400)
   } else if (step.value === 2) {
     if (!form.value.lat || !form.value.lng || !form.value.address || !form.value.regionId) {
       error.value = 'Lengkapi data koordinat, alamat, dan kecamatan.'
@@ -325,7 +426,7 @@ async function submit() {
       </div>
 
       <!-- STEP 2: LOKASI -->
-      <div v-show="step === 2" class="bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/40 border border-slate-100 animate-fade-in">
+      <div v-if="step === 2" class="bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/40 border border-slate-100 animate-fade-in">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div>
             <h2 class="text-xl font-bold text-slate-900 mb-1">Tentukan Titik Lokasi</h2>
@@ -339,10 +440,12 @@ async function submit() {
         <!-- Interactive Map Wrapper -->
         <div class="rounded-3xl overflow-hidden border-2 border-slate-200 h-[400px] mb-8 relative group cursor-crosshair">
           <div class="absolute inset-0 border-4 border-transparent group-hover:border-primary-500/20 rounded-3xl transition-colors duration-500 pointer-events-none z-20"></div>
-          <LMap class="w-full h-full z-0" :zoom="14" :center="mapCenter" :use-global-leaflet="false" @click="onMapClick">
+          <LMap ref="mapRef" @ready="onMapReady" class="w-full h-full z-0" :zoom="14" :center="mapCenter" :use-global-leaflet="false" @click="onMapClick">
             <LTileLayer
-              url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-              attribution='&copy; OpenStreetMap &copy; CARTO'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              :max-zoom="19"
+              :keep-buffer="8"
+              attribution='&copy; OpenStreetMap contributors'
             />
             <LMarker v-if="isValidCoordinate" :lat-lng="mapCenter" :icon="customIcon">
               <LPopup :options="{ className: 'custom-popup' }"><div class="p-2 font-bold text-center">Titik Terpilih<br/><span class="text-xs text-slate-500 font-normal">{{ form.lat }}, {{ form.lng }}</span></div></LPopup>
@@ -379,8 +482,48 @@ async function submit() {
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div class="md:col-span-2 space-y-2 relative group">
-            <label class="block text-sm font-bold text-slate-700 transition-colors group-focus-within:text-primary-600">Judul Singkat Laporan</label>
-            <InputText v-model="form.title" placeholder="Contoh: Jalan berlubang di simpang empat Bypass" required class="w-full h-12 px-4 bg-slate-50 border-slate-200 rounded-xl focus:ring-primary-500 transition-all text-base font-medium" />
+            <div class="flex justify-between items-center">
+              <label class="block text-sm font-bold text-slate-700 transition-colors group-focus-within:text-primary-600">Judul Singkat Laporan</label>
+              <span class="text-[11px] font-semibold text-primary-600 bg-primary-50 px-2.5 py-0.5 rounded-md border border-primary-200/60">Pilihan Cepat Dinas Perhubungan &darr; (Otomatis Pilih Kategori)</span>
+            </div>
+            <InputText v-model="form.title" placeholder="Contoh: Lampu PJU mati total di simpang empat Bypass / Traffic Light error" required class="w-full h-12 px-4 bg-slate-50 border-slate-200 rounded-xl focus:ring-primary-500 transition-all text-base font-medium" />
+            <div class="flex flex-wrap gap-2 pt-1.5">
+              <button
+                type="button"
+                @click="form.title = 'Lampu PJU mati/padam dimalam hari' + (form.address ? ' di ' + form.address : ''); form.category = 'lampu_jalan'"
+                class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold px-3 py-1.5 rounded-xl transition-all border border-amber-200 active:scale-95 flex items-center gap-1 shadow-sm"
+              >
+                <span>💡 + Lampu PJU Mati</span>
+              </button>
+              <button
+                type="button"
+                @click="form.title = 'Lampu merah (Traffic Light) mati/error' + (form.address ? ' di ' + form.address : ''); form.category = 'traffic_light'"
+                class="text-[11px] bg-red-50 hover:bg-red-100 text-red-700 font-bold px-3 py-1.5 rounded-xl transition-all border border-red-200 active:scale-95 flex items-center gap-1 shadow-sm"
+              >
+                <span>🚦 + Traffic Light Rusak</span>
+              </button>
+              <button
+                type="button"
+                @click="form.title = 'Rambu lalu lintas rusak/hilang/tertutup dahan pohon' + (form.address ? ' di ' + form.address : ''); form.category = 'rambu'"
+                class="text-[11px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-3 py-1.5 rounded-xl transition-all border border-blue-200 active:scale-95 flex items-center gap-1 shadow-sm"
+              >
+                <span>🛑 + Rambu Rusak / Tertutup</span>
+              </button>
+              <button
+                type="button"
+                @click="form.title = 'Marka pembatas jalan pudar/hilang sangat rawan kecelakaan' + (form.address ? ' di ' + form.address : ''); form.category = 'marka_jalan'"
+                class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-xl transition-all border border-slate-300 active:scale-95 flex items-center gap-1 shadow-sm"
+              >
+                <span>🛣️ + Marka Jalan Pudar</span>
+              </button>
+              <button
+                type="button"
+                @click="form.title = 'Halte angkutan / fasilitas pejalan kaki rusak tidak layak' + (form.address ? ' di ' + form.address : ''); form.category = 'halte'"
+                class="text-[11px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold px-3 py-1.5 rounded-xl transition-all border border-emerald-200 active:scale-95 flex items-center gap-1 shadow-sm"
+              >
+                <span>🚏 + Halte / Trotoar Rusak</span>
+              </button>
+            </div>
           </div>
           <div class="space-y-2 relative group">
             <label class="block text-sm font-bold text-slate-700 transition-colors group-focus-within:text-primary-600">Kategori Infrastruktur</label>

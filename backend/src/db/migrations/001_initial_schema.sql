@@ -27,15 +27,14 @@ CREATE TABLE reports (
   title VARCHAR(200) NOT NULL,
   description TEXT NULL,
   category ENUM(
-    'jalan_rusak',
+    'traffic_light',
     'rambu',
     'lampu_jalan',
     'marka_jalan',
-    'drainase',
-    'trotoar',
-    'jembatan',
+    'fasilitas_pejalan_kaki',
+    'halte',
     'lainnya'
-  ) NOT NULL DEFAULT 'jalan_rusak',
+  ) NOT NULL DEFAULT 'lainnya',
   severity ENUM('ringan','sedang','berat') NOT NULL,
   status ENUM('menunggu','diverifikasi','diproses','selesai','ditolak')
     NOT NULL DEFAULT 'menunggu',

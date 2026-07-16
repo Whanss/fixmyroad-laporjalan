@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
-  BarChart3, ClipboardList, FileClock, Home, LandPlot, LogOut, Menu,
-  Plus, ShieldCheck, Users, X, ChevronRight, Bell,
-  PanelLeftClose, PanelLeftOpen
+  BarChart3, ClipboardList, FileClock, Home, LandPlot, Menu,
+  Plus, Users, X, Bell, ChevronDown, LogOut
 } from 'lucide-vue-next'
 import BrandLogo from '../components/BrandLogo.vue'
 import { useAuthStore } from '../stores/auth'
@@ -17,51 +16,14 @@ const route = useRoute()
 const router = useRouter()
 const confirm = useConfirm()
 
-// ── Mobile sidebar toggle ──
-const sidebarOpen = ref(false)
-
-// ── Collapsed dock state (persisted) ──
-const sidebarCollapsed = ref<boolean>(
-  localStorage.getItem('sidebar-collapsed') === 'true'
-)
-
-// ── Resizable Sidebar State ──
-const sidebarWidth = ref<number>(
-  Number(localStorage.getItem('sidebar-width')) || 256
-)
-const isResizing = ref(false)
-
-function startResize(e: MouseEvent) {
-  isResizing.value = true
-  document.addEventListener('mousemove', resize)
-  document.addEventListener('mouseup', stopResize)
-  document.body.style.userSelect = 'none' // Prevent text selection
-}
-
-function resize(e: MouseEvent) {
-  if (isResizing.value) {
-    let newWidth = e.clientX
-    if (newWidth < 200) newWidth = 200
-    if (newWidth > 400) newWidth = 400
-    sidebarWidth.value = newWidth
-  }
-}
-
-function stopResize() {
-  isResizing.value = false
-  localStorage.setItem('sidebar-width', String(sidebarWidth.value))
-  document.removeEventListener('mousemove', resize)
-  document.removeEventListener('mouseup', stopResize)
-  document.body.style.userSelect = ''
-}
-
-watch(sidebarCollapsed, (val) => {
-  localStorage.setItem('sidebar-collapsed', String(val))
-})
+// ── Mobile Menu State ──
+const mobileMenuOpen = ref(false)
+const userMenuOpen = ref(false)
 
 // ── Notification dropdown ──
 const notifOpen = ref(false)
 const notifRef = ref<HTMLElement | null>(null)
+const userMenuRef = ref<HTMLElement | null>(null)
 
 const notifications = ref<Notification[]>([])
 const unreadCount = ref(0)
@@ -93,7 +55,6 @@ async function markReadAndNavigate(notif: Notification) {
   if (!notif.isRead) {
     try {
       await api.patch(`/notifications/${notif.id}/read`)
-      // Optimistic update
       notif.isRead = true
       unreadCount.value = Math.max(0, unreadCount.value - 1)
     } catch (e) {
@@ -109,12 +70,15 @@ function handleClickOutside(e: MouseEvent) {
   if (notifRef.value && !notifRef.value.contains(e.target as Node)) {
     notifOpen.value = false
   }
+  if (userMenuRef.value && !userMenuRef.value.contains(e.target as Node)) {
+    userMenuOpen.value = false
+  }
 }
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside, true)
   fetchNotifications()
-  pollInterval = setInterval(fetchNotifications, 30000) // Poll every 30s
+  pollInterval = setInterval(fetchNotifications, 30000)
 })
 
 onBeforeUnmount(() => {
@@ -134,7 +98,7 @@ const navItems = computed(() => {
   if (auth.user?.role === 'admin') {
     return [
       { label: 'Ringkasan', to: '/admin', icon: Home },
-      { label: 'Semua Laporan', to: '/officer', icon: ClipboardList },
+      { label: 'Laporan', to: '/officer', icon: ClipboardList },
       { label: 'Analitik', to: '/analytics', icon: BarChart3 },
       { label: 'Pengguna', to: '/admin/users', icon: Users },
       { label: 'Wilayah', to: '/admin/regions', icon: LandPlot },
@@ -152,45 +116,6 @@ const navItems = computed(() => {
     { label: 'Buat Laporan', to: '/reports/new', icon: Plus },
   ]
 })
-
-// ── Dynamic breadcrumbs from route path ──
-const breadcrumbs = computed(() => {
-  const segments = route.path.split('/').filter(Boolean)
-  const crumbs: { label: string; to: string }[] = [{ label: 'LaporJalan', to: '/' }]
-
-  const labelMap: Record<string, string> = {
-    admin: 'Admin',
-    officer: 'Petugas',
-    dashboard: 'Dashboard',
-    reports: 'Laporan',
-    analytics: 'Analitik',
-    users: 'Pengguna',
-    regions: 'Wilayah',
-    audit: 'Audit',
-    new: 'Buat Baru',
-  }
-
-  let path = ''
-  for (const seg of segments) {
-    path += `/${seg}`
-    
-    let targetPath = path
-    if (path === '/reports') {
-      targetPath = auth.user?.role === 'admin' ? '/admin' : (auth.user?.role === 'officer' ? '/officer' : '/dashboard')
-    }
-
-    crumbs.push({ label: labelMap[seg] || seg.charAt(0).toUpperCase() + seg.slice(1), to: targetPath })
-  }
-
-  // Override last crumb with route meta title if available
-  if (route.meta.title && crumbs.length > 1) {
-    crumbs[crumbs.length - 1].label = String(route.meta.title)
-  }
-
-  return crumbs
-})
-
-const pageTitle = computed(() => String(route.meta.title || 'Ruang Kerja'))
 
 function logout(event: Event) {
   confirm.require({
@@ -214,250 +139,191 @@ function logout(event: Event) {
   })
 }
 
-function toggleCollapse() {
-  sidebarCollapsed.value = !sidebarCollapsed.value
-}
-
 const userInitial = computed(() => auth.user?.fullName?.charAt(0).toUpperCase() ?? '?')
 </script>
 
 <template>
-  <div 
-    class="min-h-screen bg-slate-50 font-sans"
-    :style="{ '--sidebar-width': sidebarCollapsed ? '64px' : `${sidebarWidth}px` }"
-  >
-    <!-- ═══ Mobile Sidebar Backdrop ═══ -->
-    <Transition
-      enter-active-class="transition-opacity duration-300"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition-opacity duration-300"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
-      <div
-        v-if="sidebarOpen"
-        class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 lg:hidden"
-        @click="sidebarOpen = false"
-      />
-    </Transition>
-
-    <!-- ═══ Sidebar (Fixed Dock) ═══ -->
-    <aside
-      :class="[
-        'fixed inset-y-0 left-0 z-50 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800/80',
-        !isResizing ? 'transition-all duration-300 ease-in-out' : '',
-        'w-72 lg:w-[var(--sidebar-width)] transform lg:translate-x-0',
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full',
-      ]"
-    >
-      <!-- Drag Handle for Resizing -->
-      <div 
-        v-if="!sidebarCollapsed"
-        class="absolute top-0 right-0 w-1.5 h-full cursor-col-resize hover:bg-primary-500 transition-colors z-[60] hidden lg:block"
-        @mousedown.prevent="startResize"
-        @dblclick="sidebarWidth = 256"
-      ></div>
+  <div class="min-h-screen bg-slate-50/80 font-sans flex text-slate-800 antialiased">
+    
+    <!-- ═══ SIDEBAR (DESKTOP) ═══ -->
+    <aside class="hidden lg:flex flex-col w-72 bg-white border-r border-slate-200/80 shrink-0 sticky top-0 h-screen z-40 select-none overflow-x-hidden">
       <!-- Logo Area -->
-      <div
-        class="h-16 flex items-center bg-slate-950/80 border-b border-slate-800/60 shrink-0 min-w-0 overflow-hidden"
-        :class="sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5 gap-3'"
-      >
-        <RouterLink to="/" class="transform hover:scale-105 transition-transform duration-200 min-w-0">
-          <BrandLogo inverse :compact="sidebarCollapsed" />
+      <div class="h-20 px-5 flex items-center border-b border-slate-100 shrink-0 overflow-hidden w-full min-w-0">
+        <RouterLink to="/" class="flex items-center gap-2.5 hover:opacity-90 transition-opacity min-w-0 w-full overflow-hidden">
+          <BrandLogo :inverse="false" class="w-full min-w-0" />
         </RouterLink>
-        <button
-          class="lg:hidden text-slate-400 hover:text-white transition-colors"
-          @click="sidebarOpen = false"
-        >
-          <X :size="22" />
-        </button>
       </div>
 
-      <!-- User Profile Section -->
-      <div
-        class="border-b border-slate-800/60 bg-slate-900/50 shrink-0 transition-all duration-300"
-        :class="sidebarCollapsed ? 'p-3 flex justify-center' : 'p-5'"
-      >
-        <!-- Expanded profile -->
-        <div v-if="!sidebarCollapsed" class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-primary-500/20 border-2 border-primary-500/30 flex items-center justify-center text-primary-300 font-bold text-sm shrink-0 overflow-hidden">
-            <img v-if="auth.user?.avatarUrl" :src="auth.user.avatarUrl" alt="Avatar" class="w-full h-full object-cover" />
-            <span v-else>{{ userInitial }}</span>
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="font-bold text-white text-sm truncate leading-tight">{{ auth.user?.fullName }}</div>
-            <div class="flex items-center gap-1.5 mt-1">
-              <ShieldCheck :size="12" class="text-primary-400 shrink-0" />
-              <span class="text-xs font-semibold text-primary-400 uppercase tracking-wider truncate">{{ roleLabel }}</span>
-            </div>
-          </div>
-        </div>
-        <!-- Collapsed profile: avatar only -->
-        <div v-else class="group relative">
-          <div class="w-9 h-9 rounded-full bg-primary-500/20 border-2 border-primary-500/30 flex items-center justify-center text-primary-300 font-bold text-xs cursor-default transition-transform duration-200 group-hover:scale-110 overflow-hidden">
-            <img v-if="auth.user?.avatarUrl" :src="auth.user.avatarUrl" alt="Avatar" class="w-full h-full object-cover" />
-            <span v-else>{{ userInitial }}</span>
-          </div>
-          <!-- Tooltip -->
-          <div class="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-800 text-white text-xs font-medium rounded-lg shadow-xl whitespace-nowrap opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none z-[60]">
-            {{ auth.user?.fullName }}
-            <div class="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-800" />
-          </div>
-        </div>
-      </div>
-
-      <!-- Navigation -->
-      <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1 scrollbar-thin">
-        <p v-if="!sidebarCollapsed" class="px-3 text-[0.65rem] font-semibold text-slate-500 uppercase tracking-widest mb-3">
+      <!-- Navigation List -->
+      <div class="flex-1 overflow-y-auto px-4 py-6 space-y-1.5 custom-scrollbar">
+        <div class="px-3 mb-2 text-[11px] font-extrabold tracking-widest text-slate-400 uppercase">
           Menu Utama
-        </p>
-        <div v-else class="w-full h-px bg-slate-800/60 mb-3" />
-
+        </div>
         <RouterLink
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
-          class="group relative flex items-center rounded-xl text-sm font-medium transition-all duration-200"
-          :class="[
-            sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5',
-            route.path === item.to
-              ? 'bg-primary-600/10 text-primary-400 border-l-2 border-primary-500'
-              : 'text-slate-400 hover:bg-slate-800/70 hover:text-white border-l-2 border-transparent',
-          ]"
-          @click="sidebarOpen = false"
+          class="flex items-center gap-3.5 px-4 py-3 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all duration-200 group"
+          :class="route.path === item.to 
+            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25 scale-[1.01]' 
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
         >
-          <component
-            :is="item.icon"
-            :size="20"
-            :class="[
-              route.path === item.to ? 'text-primary-400' : 'text-slate-500 group-hover:text-slate-300',
-              sidebarCollapsed ? 'transition-transform duration-200 group-hover:scale-110' : '',
-            ]"
+          <component 
+            :is="item.icon" 
+            :size="18" 
+            :class="route.path === item.to ? 'text-white' : 'text-slate-400 group-hover:text-blue-600 transition-colors'" 
           />
-          <!-- Label (expanded) -->
-          <span v-if="!sidebarCollapsed">{{ item.label }}</span>
-          <!-- Tooltip (collapsed) -->
-          <div
-            v-if="sidebarCollapsed"
-            class="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-800 text-white text-xs font-medium rounded-lg shadow-xl whitespace-nowrap opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none z-[60]"
-          >
-            {{ item.label }}
-            <div class="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-800" />
-          </div>
+          <span class="truncate">{{ item.label }}</span>
         </RouterLink>
-      </nav>
+      </div>
 
-      <!-- Bottom Actions -->
-      <div class="border-t border-slate-800/60 bg-slate-950/60 shrink-0" :class="sidebarCollapsed ? 'p-2 space-y-1' : 'p-3 space-y-1'">
-        <!-- Portal link -->
-        <RouterLink
-          to="/"
-          class="group relative flex items-center rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800/70 hover:text-white transition-all duration-200"
-          :class="sidebarCollapsed ? 'justify-center py-2.5' : 'gap-3 px-3 py-2.5'"
-        >
-          <Home :size="18" class="text-slate-500 group-hover:text-slate-300 shrink-0" :class="sidebarCollapsed ? 'transition-transform duration-200 group-hover:scale-110' : ''" />
-          <span v-if="!sidebarCollapsed">Kembali ke Portal</span>
-          <div
-            v-if="sidebarCollapsed"
-            class="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-800 text-white text-xs font-medium rounded-lg shadow-xl whitespace-nowrap opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none z-[60]"
-          >
-            Kembali ke Portal
-            <div class="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-800" />
+      <!-- User Profile Card in Sidebar Bottom -->
+      <div class="p-4 border-t border-slate-100 shrink-0 bg-slate-50/50">
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/70 shadow-2xs flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-sm shrink-0 overflow-hidden">
+            <img v-if="auth.user?.avatarUrl" :src="auth.user.avatarUrl" alt="Avatar" class="w-full h-full object-cover" />
+            <span v-else>{{ userInitial }}</span>
           </div>
-        </RouterLink>
-
-        <!-- Logout -->
-        <button
-          type="button"
-          @click="logout($event)"
-          class="group relative w-full flex items-center rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-all duration-200"
-          :class="sidebarCollapsed ? 'justify-center py-2.5' : 'gap-3 px-3 py-2.5'"
-        >
-          <LogOut :size="18" class="text-red-500/70 group-hover:text-red-400 shrink-0" :class="sidebarCollapsed ? 'transition-transform duration-200 group-hover:scale-110' : ''" />
-          <span v-if="!sidebarCollapsed">Keluar dari Sistem</span>
-          <div
-            v-if="sidebarCollapsed"
-            class="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-800 text-white text-xs font-medium rounded-lg shadow-xl whitespace-nowrap opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none z-[60]"
-          >
-            Keluar dari Sistem
-            <div class="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-800" />
+          <div class="min-w-0 flex-1">
+            <strong class="block text-xs font-extrabold text-slate-900 truncate uppercase">{{ auth.user?.fullName }}</strong>
+            <span class="inline-block px-2 py-0.5 mt-0.5 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-100/80 rounded-full uppercase tracking-wider truncate max-w-full">
+              {{ roleLabel }}
+            </span>
           </div>
-        </button>
-
-        <!-- Divider -->
-        <div class="h-px bg-slate-800/60 !my-2" />
-
-        <!-- Collapse toggle button (desktop only) -->
-        <button
-          type="button"
-          @click="toggleCollapse"
-          class="hidden lg:flex group relative w-full items-center rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-800/70 hover:text-slate-300 transition-all duration-200"
-          :class="sidebarCollapsed ? 'justify-center py-2.5' : 'gap-3 px-3 py-2.5'"
-        >
-          <PanelLeftOpen v-if="sidebarCollapsed" :size="18" class="transition-transform duration-200 group-hover:scale-110" />
-          <PanelLeftClose v-else :size="18" />
-          <span v-if="!sidebarCollapsed" class="text-xs">Tutup Sidebar</span>
-          <div
-            v-if="sidebarCollapsed"
-            class="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-800 text-white text-xs font-medium rounded-lg shadow-xl whitespace-nowrap opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none z-[60]"
+          <button
+            @click="logout"
+            title="Keluar"
+            class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all shrink-0"
           >
-            Buka Sidebar
-            <div class="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-800" />
-          </div>
-        </button>
+            <LogOut :size="16" />
+          </button>
+        </div>
       </div>
     </aside>
 
-    <!-- ═══ Main Content Wrapper ═══ -->
-    <div
-      class="flex flex-col min-h-screen lg:ml-[var(--sidebar-width)]"
-      :class="!isResizing ? 'transition-[margin-left] duration-300 ease-in-out' : ''"
+    <!-- ═══ MOBILE SIDEBAR DRAWER & BACKDROP ═══ -->
+    <Transition
+      enter-active-class="transition-opacity duration-300 ease-out"
+      enter-from-class="opacity-0"
+      enter-to-class="opacity-100"
+      leave-active-class="transition-opacity duration-200 ease-in"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
     >
-      <!-- Topbar -->
-      <header class="sticky top-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 z-30">
-        <!-- Left: hamburger + breadcrumbs -->
-        <div class="flex items-center gap-4 min-w-0">
-          <button
-            class="lg:hidden text-slate-500 hover:text-slate-700 transition-colors"
-            @click="sidebarOpen = true"
+      <div 
+        v-if="mobileMenuOpen" 
+        class="lg:hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50"
+        @click="mobileMenuOpen = false"
+      />
+    </Transition>
+
+    <Transition
+      enter-active-class="transition-transform duration-300 ease-out"
+      enter-from-class="-translate-x-full"
+      enter-to-class="translate-x-0"
+      leave-active-class="transition-transform duration-200 ease-in"
+      leave-from-class="translate-x-0"
+      leave-to-class="-translate-x-full"
+    >
+      <aside 
+        v-if="mobileMenuOpen" 
+        class="lg:hidden fixed inset-y-0 left-0 w-72 bg-white border-r border-slate-200 shadow-2xl z-50 flex flex-col"
+      >
+        <div class="h-20 px-6 flex items-center justify-between border-b border-slate-100 shrink-0">
+          <RouterLink to="/" class="flex items-center gap-3" @click="mobileMenuOpen = false">
+            <BrandLogo :inverse="false" :compact="true" />
+          </RouterLink>
+          <button 
+            @click="mobileMenuOpen = false"
+            class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
           >
-            <Menu :size="22" />
+            <X :size="20" />
           </button>
-
-          <!-- Dynamic Breadcrumbs (desktop) -->
-          <nav class="hidden sm:flex items-center gap-1.5 text-sm min-w-0">
-            <template v-for="(crumb, i) in breadcrumbs" :key="crumb.to">
-              <ChevronRight v-if="i > 0" :size="14" class="text-slate-300 shrink-0" />
-              <RouterLink
-                v-if="i < breadcrumbs.length - 1"
-                :to="crumb.to"
-                class="text-slate-500 hover:text-primary-600 transition-colors truncate"
-              >
-                {{ crumb.label }}
-              </RouterLink>
-              <span v-else class="text-slate-900 font-bold truncate">
-                {{ crumb.label }}
-              </span>
-            </template>
-          </nav>
-
-          <!-- Mobile title -->
-          <strong class="sm:hidden text-slate-900 font-bold truncate text-sm">{{ pageTitle }}</strong>
         </div>
 
-        <!-- Right: notification + user -->
-        <div class="flex items-center gap-5 shrink-0">
-          <!-- Notification Bell -->
+        <div class="flex-1 overflow-y-auto px-4 py-6 space-y-1.5">
+          <div class="px-3 mb-2 text-[11px] font-extrabold tracking-widest text-slate-400 uppercase">
+            Menu Utama
+          </div>
+          <RouterLink
+            v-for="item in navItems"
+            :key="item.to"
+            :to="item.to"
+            class="flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all duration-200"
+            :class="route.path === item.to 
+              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20' 
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+            @click="mobileMenuOpen = false"
+          >
+            <component :is="item.icon" :size="18" />
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 shrink-0 bg-slate-50/50">
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-2xs flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-sm shrink-0 overflow-hidden">
+              <img v-if="auth.user?.avatarUrl" :src="auth.user.avatarUrl" alt="Avatar" class="w-full h-full object-cover" />
+              <span v-else>{{ userInitial }}</span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <strong class="block text-xs font-extrabold text-slate-900 truncate uppercase">{{ auth.user?.fullName }}</strong>
+              <span class="inline-block px-2 py-0.5 mt-0.5 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-100/80 rounded-full uppercase tracking-wider truncate max-w-full">
+                {{ roleLabel }}
+              </span>
+            </div>
+            <button
+              @click="(e) => { mobileMenuOpen = false; logout(e); }"
+              title="Keluar"
+              class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all shrink-0"
+            >
+              <LogOut :size="16" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </Transition>
+
+    <!-- ═══ RIGHT COLUMN: TOPBAR + MAIN CONTENT ═══ -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+      
+      <!-- TOP HEADER BAR -->
+      <header class="h-20 bg-white/80 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30">
+        
+        <!-- Left Area: Hamburger (Mobile) & Breadcrumb/Title -->
+        <div class="flex items-center gap-4">
+          <button 
+            @click="mobileMenuOpen = true" 
+            class="lg:hidden p-2.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-2xl border border-slate-200/80 shadow-2xs transition-all active:scale-95"
+          >
+            <Menu :size="20" />
+          </button>
+          
+          <div>
+            <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+              <span>LaporDishub</span>
+              <span>/</span>
+              <span class="text-blue-600 font-extrabold">{{ route.name && typeof route.name === 'string' ? route.name : 'Ruang Kerja' }}</span>
+            </div>
+            <h1 class="text-base sm:text-lg font-black text-slate-900 tracking-tight mt-0.5">
+              Selamat Datang, <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">{{ auth.user?.fullName || 'Pengguna' }}</span>
+            </h1>
+          </div>
+        </div>
+
+        <!-- Right Area: Notifications & Profile Shortcut -->
+        <div class="flex items-center gap-3">
+          
+          <!-- Notifications Bell -->
           <div ref="notifRef" class="relative">
             <button
-              class="text-slate-400 hover:text-primary-600 transition-colors relative p-1"
+              class="relative p-2.5 bg-slate-50 border border-slate-200/80 hover:bg-slate-100/80 text-slate-700 hover:text-blue-600 rounded-2xl transition-all shadow-2xs active:scale-95 flex items-center justify-center"
               @click.stop="notifOpen = !notifOpen"
             >
-              <Bell :size="20" />
+              <Bell :size="18" />
               <span
                 v-if="unreadCount > 0"
-                class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-bold rounded-full border-2 border-white px-1"
+                class="absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-extrabold rounded-full border-2 border-white px-1 shadow-sm"
               >
                 {{ unreadCount }}
               </span>
@@ -466,51 +332,63 @@ const userInitial = computed(() => auth.user?.fullName?.charAt(0).toUpperCase() 
             <!-- Notification Dropdown -->
             <Transition
               enter-active-class="transition-all duration-200 ease-out"
-              enter-from-class="opacity-0 -translate-y-1 scale-95"
+              enter-from-class="opacity-0 translate-y-2 scale-95"
               enter-to-class="opacity-100 translate-y-0 scale-100"
               leave-active-class="transition-all duration-150 ease-in"
               leave-from-class="opacity-100 translate-y-0 scale-100"
-              leave-to-class="opacity-0 -translate-y-1 scale-95"
+              leave-to-class="opacity-0 translate-y-2 scale-95"
             >
               <div
                 v-if="notifOpen"
-                class="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-xl border border-slate-200/80 overflow-hidden z-50"
+                class="absolute right-0 top-full mt-3 w-[320px] sm:w-[380px] bg-white shadow-2xl border border-slate-200/80 z-50 rounded-3xl overflow-hidden"
               >
-                <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                  <h3 class="text-sm font-bold text-slate-900">Notifikasi</h3>
-                  <div class="flex items-center gap-2">
-                    <span v-if="unreadCount > 0" class="text-[10px] font-bold text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md border border-primary-100">
+                <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/80 backdrop-blur-sm flex items-center justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-widest">Notifikasi</h3>
+                    <span v-if="unreadCount > 0" class="text-[10px] font-bold text-blue-700 bg-blue-100/80 px-2.5 py-0.5 rounded-full border border-blue-200 uppercase">
                       {{ unreadCount }} Baru
                     </span>
-                    <button v-if="unreadCount > 0" @click="markAllRead" class="text-[10px] font-bold text-slate-500 hover:text-slate-800 transition-colors uppercase tracking-widest px-2 py-1 bg-slate-50 rounded-md border border-slate-200">
-                      Tandai Dibaca
-                    </button>
                   </div>
+                  <button 
+                    v-if="unreadCount > 0" 
+                    @click="markAllRead" 
+                    class="text-[10px] font-bold text-slate-500 hover:text-blue-600 hover:underline uppercase tracking-widest transition-colors"
+                  >
+                    Tandai Semua Dibaca
+                  </button>
                 </div>
-                <div class="max-h-[350px] overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
-                  <div v-if="!notifications.length" class="py-8 text-center text-slate-400 text-sm">
-                    Belum ada notifikasi
+
+                <div class="max-h-[360px] overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+                  <div v-if="!notifications.length" class="py-12 text-center flex flex-col items-center justify-center text-slate-400">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                      <Bell :size="20" />
+                    </div>
+                    <p class="text-xs font-bold text-slate-600">Belum ada notifikasi baru</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Semua aktivitas akan muncul di sini</p>
                   </div>
+
                   <div
                     v-for="notif in notifications"
                     :key="notif.id"
                     @click="markReadAndNavigate(notif)"
-                    class="px-4 py-4 hover:bg-slate-50 transition-colors cursor-pointer flex items-start gap-3 group"
-                    :class="!notif.isRead ? 'bg-primary-50/30' : ''"
+                    class="p-4 hover:bg-slate-50 transition-colors cursor-pointer flex items-start gap-3.5 group"
+                    :class="!notif.isRead ? 'bg-blue-50/40' : ''"
                   >
                     <div
-                      class="w-2 h-2 rounded-full mt-1.5 shrink-0 transition-colors"
-                      :class="!notif.isRead ? 'bg-primary-500 shadow-[0_0_8px_rgba(20,184,166,0.5)]' : 'bg-slate-200'"
+                      class="w-2.5 h-2.5 mt-1 rounded-full shrink-0 transition-transform group-hover:scale-125"
+                      :class="!notif.isRead ? 'bg-blue-600 shadow-sm shadow-blue-500/50' : 'bg-slate-300'"
                     />
                     <div class="min-w-0 flex-1">
-                      <strong class="block text-xs font-bold text-slate-900 mb-0.5 group-hover:text-primary-600 transition-colors line-clamp-1">{{ notif.title }}</strong>
-                      <p class="text-sm text-slate-600 leading-snug line-clamp-2" :class="!notif.isRead ? 'font-medium' : ''">
+                      <strong class="block text-xs font-extrabold text-slate-900 mb-1 group-hover:text-blue-600 transition-colors uppercase line-clamp-1">
+                        {{ notif.title }}
+                      </strong>
+                      <p class="text-xs text-slate-600 leading-relaxed line-clamp-2" :class="!notif.isRead ? 'font-medium text-slate-800' : ''">
                         {{ notif.message }}
                       </p>
-                      <p class="text-xs text-slate-400 mt-1.5 flex items-center gap-1 font-medium">
-                        <FileClock :size="10" />
+                      <span class="text-[10px] font-bold text-slate-400 mt-2 flex items-center gap-1.5 uppercase tracking-wider">
+                        <FileClock :size="11" />
                         {{ new Date(notif.createdAt).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }) }}
-                      </p>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -518,28 +396,90 @@ const userInitial = computed(() => auth.user?.fullName?.charAt(0).toUpperCase() 
             </Transition>
           </div>
 
-          <div class="h-8 w-px bg-slate-200" />
+          <!-- User Menu Dropdown (Desktop & Tablet shortcut) -->
+          <div ref="userMenuRef" class="relative">
+            <button
+              @click.stop="userMenuOpen = !userMenuOpen"
+              class="flex items-center gap-3 p-1.5 pr-4 bg-slate-50 border border-slate-200/80 hover:bg-slate-100/80 rounded-2xl transition-all shadow-2xs active:scale-98"
+            >
+              <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-extrabold text-white text-xs shadow-xs overflow-hidden">
+                <img v-if="auth.user?.avatarUrl" :src="auth.user.avatarUrl" alt="Avatar" class="w-full h-full object-cover" />
+                <span v-else>{{ userInitial }}</span>
+              </div>
+              <div class="hidden md:block text-left min-w-0 max-w-[120px]">
+                <strong class="block text-xs font-extrabold text-slate-800 uppercase truncate leading-tight">{{ auth.user?.fullName }}</strong>
+                <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate leading-tight">{{ roleLabel }}</span>
+              </div>
+              <ChevronDown :size="14" class="text-slate-400 transition-transform duration-200" :class="userMenuOpen ? 'rotate-180' : ''" />
+            </button>
 
-          <!-- User info -->
-          <RouterLink to="/profile" class="flex items-center gap-3 group hover:bg-slate-100 p-1.5 rounded-xl transition-colors cursor-pointer">
-            <div class="text-right hidden sm:block">
-              <div class="text-sm font-bold text-slate-900 leading-tight group-hover:text-primary-600 transition-colors">{{ auth.user?.fullName }}</div>
-              <div class="text-xs text-slate-500">{{ roleLabel }}</div>
-            </div>
-            <div class="w-10 h-10 rounded-full bg-primary-100 border-2 border-primary-200 flex items-center justify-center text-primary-700 font-bold text-sm shadow-sm overflow-hidden">
-              <img v-if="auth.user?.avatarUrl" :src="auth.user.avatarUrl" alt="Avatar" class="w-full h-full object-cover" />
-              <span v-else>{{ userInitial }}</span>
-            </div>
-          </RouterLink>
+            <!-- User Dropdown Card -->
+            <Transition
+              enter-active-class="transition-all duration-200 ease-out"
+              enter-from-class="opacity-0 translate-y-2 scale-95"
+              enter-to-class="opacity-100 translate-y-0 scale-100"
+              leave-active-class="transition-all duration-150 ease-in"
+              leave-from-class="opacity-100 translate-y-0 scale-100"
+              leave-to-class="opacity-0 translate-y-2 scale-95"
+            >
+              <div
+                v-if="userMenuOpen"
+                class="absolute right-0 top-full mt-3 w-56 bg-white shadow-2xl border border-slate-200/80 z-50 rounded-2xl p-2 overflow-hidden"
+              >
+                <div class="px-3 py-2.5 border-b border-slate-100 mb-1 md:hidden">
+                  <strong class="block text-xs font-extrabold text-slate-900 truncate uppercase">{{ auth.user?.fullName }}</strong>
+                  <span class="block text-[10px] font-bold text-blue-600 uppercase">{{ roleLabel }}</span>
+                </div>
+                <RouterLink
+                  to="/profile"
+                  @click="userMenuOpen = false"
+                  class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-colors uppercase tracking-wider"
+                >
+                  <Users :size="15" />
+                  <span>Profil Saya</span>
+                </RouterLink>
+                <div class="h-px bg-slate-100 my-1" />
+                <button
+                  @click="(e) => { userMenuOpen = false; logout(e); }"
+                  class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 transition-colors uppercase tracking-wider text-left"
+                >
+                  <LogOut :size="15" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            </Transition>
+          </div>
+
         </div>
       </header>
 
-      <!-- Page Content -->
-      <main class="flex-1 bg-slate-50/50 p-4 sm:p-6 lg:p-8">
-        <div class="max-w-7xl mx-auto">
-          <RouterView />
-        </div>
+      <!-- MAIN SCROLLABLE CONTENT -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+        <RouterView />
       </main>
+
+      <!-- FOOTER -->
+      <footer class="bg-white border-t border-slate-200/80 py-4 px-6 lg:px-8 shrink-0">
+        <div class="text-center sm:text-left text-xs font-bold text-slate-400 uppercase tracking-widest flex flex-col sm:flex-row justify-between items-center gap-2">
+          <span>&copy; {{ new Date().getFullYear() }} Dinas Perhubungan Kab. Lombok Tengah.</span>
+          <span class="text-slate-500 font-extrabold">Versi 2.0 Modern UI</span>
+        </div>
+      </footer>
+
     </div>
+
   </div>
 </template>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 10px;
+}
+</style>

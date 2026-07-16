@@ -142,7 +142,7 @@ CREATE TABLE profiles (
 ---
 
 ### 3.3 `reports`
-> **Tabel utama** — setiap laporan kerusakan fasilitas jalan raya.
+> **Tabel utama** — setiap laporan kerusakan fasilitas perlengkapan jalan.
 
 ```sql
 CREATE TABLE reports (
@@ -150,16 +150,15 @@ CREATE TABLE reports (
   reporter_id   CHAR(36)       NOT NULL,
   title         VARCHAR(200)   NOT NULL,
   description   TEXT           NULL,
-  category      ENUM(
-    'jalan_rusak',
+  category                     ENUM(
+    'traffic_light',
     'rambu',
     'lampu_jalan',
     'marka_jalan',
-    'drainase',
-    'trotoar',
-    'jembatan',
+    'fasilitas_pejalan_kaki',
+    'halte',
     'lainnya'
-  )                            NOT NULL DEFAULT 'jalan_rusak'
+  )                            NOT NULL DEFAULT 'lainnya'
                                COMMENT 'Kategori fasilitas jalan yang rusak',
   severity      ENUM('ringan','sedang','berat')
                                NOT NULL,
@@ -194,12 +193,12 @@ CREATE TABLE reports (
   INDEX idx_reporter (reporter_id),
   INDEX idx_location (lat, lng),
   INDEX idx_created  (created_at DESC)
-) COMMENT = 'Laporan kerusakan fasilitas jalan raya';
+) COMMENT = 'Laporan kerusakan fasilitas perlengkapan jalan';
 ```
 
 | Kolom | Type | Keterangan |
 |-------|------|-----------|
-| `category` | ENUM | Jenis fasilitas: jalan_rusak, rambu, lampu_jalan, marka_jalan, drainase, trotoar, jembatan, lainnya |
+| `category` | ENUM | Jenis fasilitas: traffic_light, rambu, lampu_jalan, marka_jalan, fasilitas_pejalan_kaki, halte, lainnya |
 | `severity` | ENUM | `ringan` / `sedang` / `berat` |
 | `status` | ENUM | Lifecycle laporan (lihat FSM di ADR-004) |
 | `lat` / `lng` | DECIMAL | Koordinat GPS 8 desimal |
@@ -441,7 +440,7 @@ INSERT INTO profiles (id, full_name, email, password, role) VALUES
    '$2b$12$LQv3c1yqBwlVHpPjrRX.HuKTJj6P.AhPMrGJh2V9W1Q0K0KNqU6ji',
    'admin');
 
--- ─── Officers (Petugas Dinas PU Lombok Tengah) ────────────────────────
+-- ─── Officers (Petugas Dinas Perhubungan Lombok Tengah) ────────────────────────
 INSERT INTO profiles (id, full_name, email, password, role, region_id) VALUES
   ('usr-off1', 'Haerul Anwar',
    'haerul@pu-loteng.go.id',
@@ -464,16 +463,16 @@ INSERT INTO reports
   (id, reporter_id, title, description, category, severity, lat, lng, address, region_id)
 VALUES
   ('rpt-001', 'usr-rep1',
-   'Jalan berlubang depan Pasar Renteng',
-   'Lubang besar ±40cm di tengah jalan, sudah ada motor jatuh minggu lalu.',
-   'jalan_rusak', 'berat', -8.71230, 116.27650,
+   'rambu rusak depan Pasar Renteng',
+   'kerusakan besar ±40cm di tengah jalan, sudah ada motor jatuh minggu lalu.',
+   'traffic_light', 'berat', -8.71230, 116.27650,
    'Jl. TGH. Ibrahim Khalidy, Praya, Lombok Tengah',
    'reg-pry'),
 
   ('rpt-002', 'usr-rep2',
-   'Aspal terkelupas jalur menuju Mandalika',
+   'marka jalan pudar jalur menuju Mandalika',
    'Aspal mengelupas sepanjang ±50 meter, licin dan berbahaya saat hujan.',
-   'jalan_rusak', 'sedang', -8.85420, 116.28910,
+   'traffic_light', 'sedang', -8.85420, 116.28910,
    'Jl. Bypass Mandalika, Pujut, Lombok Tengah',
    'reg-pjt'),
 
@@ -492,9 +491,9 @@ VALUES
    'reg-ptg'),
 
   ('rpt-005', 'usr-rep2',
-   'Got tersumbat menyebabkan banjir jalan',
-   'Saluran drainase tersumbat sampah, saat hujan jalan tergenang 30cm.',
-   'drainase', 'ringan', -8.71800, 116.27100,
+   'cermin tikungan pecah menyebabkan kecelakaan lalu lintas',
+   'Saluran lampu PJU mati sampah, saat hujan jalan tergenang 30cm.',
+   'fasilitas_pejalan_kaki', 'ringan', -8.71800, 116.27100,
    'Jl. Diponegoro, Praya, Lombok Tengah',
    'reg-pry');
 

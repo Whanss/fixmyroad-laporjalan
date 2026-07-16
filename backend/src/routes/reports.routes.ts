@@ -25,13 +25,12 @@ interface ReportRow extends RowDataPacket {
 
 const router = Router()
 const categories = new Set([
-  'jalan_rusak',
+  'traffic_light',
   'rambu',
   'lampu_jalan',
   'marka_jalan',
-  'drainase',
-  'trotoar',
-  'jembatan',
+  'fasilitas_pejalan_kaki',
+  'halte',
   'lainnya',
 ])
 const severities = new Set(['ringan', 'sedang', 'berat'])

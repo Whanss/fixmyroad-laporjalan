@@ -13,7 +13,7 @@ const center = computed<[number, number]>(() => {
   return first ? [first.lat, first.lng] : [-8.7195, 116.2706]
 })
 
-const getMarkerIcon = (severity: string) => {
+const getMarkerIcon = (severity?: string) => {
   let color = '#3b82f6' // default blue
   if (severity === 'ringan') color = '#10b981' // emerald
   if (severity === 'sedang') color = '#f59e0b' // amber
@@ -47,7 +47,7 @@ const formatDate = (dateString: string) => {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 }
 
-const getSeverityLabel = (severity: string) => {
+const getSeverityLabel = (severity?: string) => {
   switch (severity) {
     case 'ringan': return 'Ringan'
     case 'sedang': return 'Sedang'
@@ -56,7 +56,7 @@ const getSeverityLabel = (severity: string) => {
   }
 }
 
-const getSeverityColor = (severity: string) => {
+const getSeverityColor = (severity?: string) => {
   switch (severity) {
     case 'ringan': return 'text-emerald-700 bg-emerald-100'
     case 'sedang': return 'text-amber-700 bg-amber-100'
@@ -69,10 +69,12 @@ const getSeverityColor = (severity: string) => {
 <template>
   <div class="w-full h-full relative z-0">
     <LMap class="w-full h-full z-0" :zoom="12" :center="center" :use-global-leaflet="false">
-      <!-- Using CartoDB Voyager tile layer for a cleaner, modern look -->
+      <!-- OpenStreetMap Fastly CDN for instant low-latency loading in Indonesia -->
       <LTileLayer
-        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        :max-zoom="19"
+        :keep-buffer="8"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       />
       <LMarker
         v-for="report in reports"

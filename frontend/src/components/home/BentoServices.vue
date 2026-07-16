@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, MapPinned, ClipboardCheck, PhoneCall, ChevronRight, BarChart3, Clock } from 'lucide-vue-next'
+import { Camera, MapPinned, ClipboardCheck, PhoneCall, ChevronRight } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
 </script>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ArrowRight, CheckCircle2, ClipboardList, Clock3, Search, Wrench, Filter, Map, List, ListFilter, ShieldAlert } from 'lucide-vue-next'
+import { ArrowRight, CheckCircle2, ClipboardList, Clock3, Search, Wrench, Map, List, ListFilter, ShieldAlert, RefreshCw, MapPin } from 'lucide-vue-next'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { api, errorMessage } from '../services/api'
@@ -23,6 +23,7 @@ const severity = ref<string | null>(null)
 const search = ref('')
 const error = ref('')
 const loading = ref(true)
+const refreshing = ref(false)
 
 const viewMode = ref<'table' | 'map'>('table')
 
@@ -37,31 +38,39 @@ const filtered = computed(() => reports.value.filter((item) => {
     && (!category.value || item.category === category.value)
     && (!severity.value || item.severity === severity.value)
     && (!query || `${item.title} ${item.address}`.toLowerCase().includes(query))
-}).sort((a, b) => ({ berat: 0, sedang: 1, ringan: 2 }[a.severity] - { berat: 0, sedang: 1, ringan: 2 }[b.severity])))
+}).sort((a, b) => (({ berat: 0, sedang: 1, ringan: 2 } as Record<string, number>)[a.severity || 'ringan'] ?? 2) - (({ berat: 0, sedang: 1, ringan: 2 } as Record<string, number>)[b.severity || 'ringan'] ?? 2)))
 
-onMounted(async () => {
-  loading.value = true
+const loadData = async (isRefresh = false) => {
+  if (isRefresh) refreshing.value = true
+  else loading.value = true
+  error.value = ''
   try {
     const params = auth.user?.role === 'officer' ? { regionId: auth.user.regionId } : {}
     reports.value = (await api.get('/reports', { params })).data.data
-  } catch (requestError) { error.value = errorMessage(requestError) }
-  finally { loading.value = false }
-})
+  } catch (requestError) {
+    error.value = errorMessage(requestError)
+  } finally {
+    loading.value = false
+    refreshing.value = false
+  }
+}
+
+onMounted(() => loadData())
 
 const getSeverityClass = (sev: string) => {
-  if (sev === 'berat') return 'bg-red-100 text-red-700 border-red-200'
-  if (sev === 'sedang') return 'bg-amber-100 text-amber-700 border-amber-200'
-  return 'bg-yellow-50 text-yellow-700 border-yellow-200'
+  if (sev === 'berat') return 'bg-red-50 text-red-700 border-red-200'
+  if (sev === 'sedang') return 'bg-amber-50 text-amber-700 border-amber-200'
+  return 'bg-emerald-50 text-emerald-700 border-emerald-200'
 }
 
 const getSeverityHex = (sev: string) => {
   if (sev === 'berat') return '#ef4444'
   if (sev === 'sedang') return '#f59e0b'
-  return '#eab308'
+  return '#10b981'
 }
 
 const customIcon = (sev: string) => L.icon({
-  iconUrl: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="46" viewBox="0 0 30 38"><path fill="'+getSeverityHex(sev)+'" stroke="#ffffff" stroke-width="2" d="M15 1.5C7.54 1.5 1.5 7.54 1.5 15c0 10.2 13.5 21.5 13.5 21.5S28.5 25.2 28.5 15C28.5 7.54 22.46 1.5 15 1.5Z"/><circle cx="15" cy="15" r="5" fill="#ffffff"/></svg>')}`,
+  iconUrl: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="46" viewBox="0 0 30 38"><path fill="'+getSeverityHex(sev)+'" stroke="#ffffff" stroke-width="2.5" d="M15 1.5C7.54 1.5 1.5 7.54 1.5 15c0 10.2 13.5 21.5 13.5 21.5S28.5 25.2 28.5 15C28.5 7.54 22.46 1.5 15 1.5Z"/><circle cx="15" cy="15" r="5" fill="#ffffff"/></svg>')}`,
   iconSize: [36, 46],
   iconAnchor: [18, 46],
   popupAnchor: [0, -42],
@@ -69,22 +78,45 @@ const customIcon = (sev: string) => L.icon({
 
 const mapCenter = computed<[number, number]>(() => {
   if (filtered.value.length > 0 && filtered.value[0].lat && filtered.value[0].lng) {
-    return [parseFloat(filtered.value[0].lat), parseFloat(filtered.value[0].lng)]
+    return [Number(filtered.value[0].lat), Number(filtered.value[0].lng)]
   }
   return [-8.7195, 116.2706]
 })
+
+const resetFilters = () => {
+  status.value = null
+  category.value = null
+  severity.value = null
+  search.value = ''
+}
 </script>
 
 <template>
-  <div class="space-y-8 animate-fade-in pb-20">
-    <PageHeader eyebrow="Operasional Penanganan" title="Antrean Laporan" description="Tinjau daftar laporan warga berdasarkan urgensi dan perbarui progres pekerjaan lapangan di wilayah Anda." />
+  <div class="space-y-8 pb-20 font-sans">
+    <PageHeader
+      showTimeGreeting
+      :userName="auth.user?.fullName?.split(' ')[0] || 'Petugas'"
+      title="Antrean Laporan"
+      description="Tinjau daftar laporan warga berdasarkan urgensi, perbarui progres, dan kelola penanganan lapangan di wilayah Anda."
+    >
+      <template #actions>
+        <button
+          @click="loadData(true)"
+          :disabled="refreshing || loading"
+          class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200/80 rounded-xl text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs transition-all active:scale-95 disabled:opacity-50"
+        >
+          <RefreshCw :size="15" :class="{ 'animate-spin': refreshing }" />
+          <span>Refresh Data</span>
+        </button>
+      </template>
+    </PageHeader>
     
-    <div v-if="error" class="bg-red-50 text-red-700 p-4 rounded-2xl border border-red-100 font-medium flex items-center gap-3">
-      <ShieldAlert class="shrink-0" /> {{ error }}
+    <div v-if="error" class="bg-red-50 text-red-700 p-4 rounded-2xl border border-red-200 font-semibold text-sm flex items-center gap-3 shadow-2xs">
+      <ShieldAlert class="shrink-0 text-red-500" /> {{ error }}
     </div>
 
     <!-- Stat Cards Grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
       <StatCard label="Total Laporan" :value="reports.length" note="Dalam cakupan tugas" :icon="ClipboardList" tone="primary" />
       <StatCard label="Perlu Ditinjau" :value="reports.filter((r) => r.status === 'menunggu').length" note="Menunggu verifikasi awal" :icon="Clock3" tone="yellow" />
       <StatCard label="Dalam Pekerjaan" :value="reports.filter((r) => r.status === 'diproses').length" note="Sedang ditangani tim teknis" :icon="Wrench" tone="plain" />
@@ -92,35 +124,45 @@ const mapCenter = computed<[number, number]>(() => {
     </div>
 
     <!-- Main Content Panel -->
-    <article class="bg-white rounded-3xl shadow-xl shadow-slate-200/40 border border-slate-100 overflow-hidden flex flex-col relative">
+    <article class="bg-white border border-slate-200/80 shadow-2xs rounded-2xl flex flex-col relative overflow-hidden">
       <!-- Toolbar -->
-      <div class="bg-slate-50/80 backdrop-blur-md p-6 border-b border-slate-100 space-y-4 relative z-10">
+      <div class="bg-slate-50/60 p-6 border-b border-slate-100 space-y-4">
         
         <!-- Row 1: Search & View Toggle -->
-        <div class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center">
-          <div class="relative flex-1 min-w-0">
-            <Search :size="18" class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 z-10 pointer-events-none" />
-            <InputText v-model="search" placeholder="Cari laporan atau lokasi..." :style="{ paddingLeft: '2.75rem' }" class="w-full h-12 bg-white border-slate-200 rounded-xl focus:ring-primary-500 font-medium text-sm transition-all shadow-sm" />
+        <div class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
+          <div class="relative flex-1 min-w-0 max-w-xl">
+            <Search :size="18" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 z-10 pointer-events-none" />
+            <InputText v-model="search" placeholder="Cari laporan, lokasi, atau deskripsi..." :style="{ paddingLeft: '2.5rem' }" class="w-full h-10 bg-white border border-slate-200/80 rounded-xl focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 font-medium text-sm shadow-2xs" />
           </div>
           
-          <div class="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-sm shrink-0 w-fit">
-            <button @click="viewMode = 'table'" :class="['px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all', viewMode === 'table' ? 'bg-slate-100 text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700']">
-              <List :size="16" /> Tabel
+          <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/60 shrink-0 w-fit">
+            <button @click="viewMode = 'table'" :class="['px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all', viewMode === 'table' ? 'bg-white text-blue-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900']">
+              <List :size="15" /> Tabel
             </button>
-            <button @click="viewMode = 'map'" :class="['px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all', viewMode === 'map' ? 'bg-primary-50 text-primary-700 shadow-sm' : 'text-slate-500 hover:text-slate-700']">
-              <Map :size="16" /> Peta
+            <button @click="viewMode = 'map'" :class="['px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all', viewMode === 'map' ? 'bg-white text-blue-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900']">
+              <Map :size="15" /> Peta Interaktif
             </button>
           </div>
         </div>
 
-        <!-- Row 2: Filters — all in one line -->
-        <div class="flex items-center gap-3 overflow-x-auto pb-1">
-          <div class="flex items-center gap-2 text-sm font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200/50 shrink-0">
-            <ListFilter :size="16" /> Filter
+        <!-- Row 2: Filters & Quick Reset -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2.5 overflow-x-auto pb-1">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs shrink-0">
+              <ListFilter :size="15" class="text-blue-500" /> Filter
+            </div>
+            <Select v-model="status" :options="statuses" option-label="label" option-value="value" placeholder="Semua Status" showClear class="shrink-0 w-[165px] bg-white border border-slate-200/80 rounded-xl h-9 font-medium text-xs flex items-center shadow-2xs" />
+            <Select v-model="category" :options="categories" option-label="label" option-value="value" placeholder="Semua Kategori" showClear class="shrink-0 w-[185px] bg-white border border-slate-200/80 rounded-xl h-9 font-medium text-xs flex items-center shadow-2xs" />
+            <Select v-model="severity" :options="severities" option-label="label" option-value="value" placeholder="Semua Prioritas" showClear class="shrink-0 w-[170px] bg-white border border-slate-200/80 rounded-xl h-9 font-medium text-xs flex items-center shadow-2xs" />
+            
+            <button v-if="status || category || severity || search" @click="resetFilters" class="text-xs font-semibold text-blue-600 hover:text-blue-700 px-2 py-1 underline">
+              Reset Filter
+            </button>
           </div>
-          <Select v-model="status" :options="statuses" option-label="label" option-value="value" placeholder="Semua Status" showClear class="shrink-0 w-[170px] bg-white border-slate-200 rounded-xl shadow-sm h-10 font-medium text-sm flex items-center" />
-          <Select v-model="category" :options="categories" option-label="label" option-value="value" placeholder="Semua Kategori" showClear class="shrink-0 w-[185px] bg-white border-slate-200 rounded-xl shadow-sm h-10 font-medium text-sm flex items-center" />
-          <Select v-model="severity" :options="severities" option-label="label" option-value="value" placeholder="Semua Tingkat" showClear class="shrink-0 w-[180px] bg-white border-slate-200 rounded-xl shadow-sm h-10 font-medium text-sm flex items-center" />
+          
+          <div class="text-xs font-semibold text-slate-500">
+            Menampilkan <span class="text-slate-900 font-bold">{{ filtered.length }}</span> dari {{ reports.length }} Laporan
+          </div>
         </div>
       </div>
 
@@ -128,19 +170,30 @@ const mapCenter = computed<[number, number]>(() => {
       <div v-if="viewMode === 'map'" class="h-[600px] w-full relative z-0">
         <LMap :zoom="13" :center="mapCenter" :use-global-leaflet="false">
           <LTileLayer
-            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-            attribution='&copy; OpenStreetMap &copy; CARTO'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            :max-zoom="19"
+            :keep-buffer="8"
+            attribution='&copy; OpenStreetMap contributors'
           />
-          <LMarker v-for="report in filtered.filter(r => r.lat && r.lng)" :key="report.id" :lat-lng="[parseFloat(report.lat!), parseFloat(report.lng!)]" :icon="customIcon(report.severity)">
-            <LPopup :options="{ className: 'custom-popup min-w-[200px]' }">
-              <div class="p-3">
-                <span :class="['px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border mb-2 inline-block', getSeverityClass(report.severity)]">
-                  {{ report.severity }}
-                </span>
-                <strong class="block font-bold text-slate-900 mb-1 leading-tight">{{ report.title }}</strong>
-                <p class="text-xs text-slate-500 line-clamp-2 mb-3">{{ report.address }}</p>
-                <RouterLink :to="`/reports/${report.id}`" class="block w-full text-center bg-primary-600 text-white text-xs font-bold py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                  Lihat Detail
+          <LMarker v-for="report in filtered.filter(r => r.lat && r.lng)" :key="report.id" :lat-lng="[Number(report.lat!), Number(report.lng!)]" :icon="customIcon(report.severity)">
+            <LPopup :options="{ className: 'custom-modern-popup min-w-[240px]' }">
+              <div class="p-4">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span :class="['px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full border', getSeverityClass(report.severity)]">
+                    Prioritas {{ report.severity }}
+                  </span>
+                  <StatusBadge :status="report.status" />
+                </div>
+                
+                <strong class="block font-bold text-slate-900 text-sm mb-1 leading-snug">{{ report.title }}</strong>
+                <p class="flex items-start gap-1 text-xs text-slate-500 line-clamp-2 mb-4">
+                  <MapPin :size="13" class="shrink-0 mt-0.5 text-slate-400" />
+                  {{ report.address || report.regionName }}
+                </p>
+                
+                <RouterLink :to="`/reports/${report.id}`" class="flex items-center justify-center gap-1.5 w-full text-center bg-blue-600 text-white text-xs font-bold py-2 px-3 rounded-xl hover:bg-blue-700 transition-colors shadow-2xs">
+                  <span>Tinjau Laporan</span>
+                  <ArrowRight :size="14" />
                 </RouterLink>
               </div>
             </LPopup>
@@ -148,93 +201,120 @@ const mapCenter = computed<[number, number]>(() => {
         </LMap>
       </div>
 
-      <!-- TABLE VIEW -->
-      <div v-else class="p-0 overflow-x-auto scrollbar-thin">
+      <!-- TABLE / LIST VIEW -->
+      <div v-else class="p-0 bg-white">
         <div v-if="loading" class="p-6">
           <SkeletonLoader type="table-row" :count="6" />
         </div>
         
-        <table v-else-if="filtered.length" class="w-full text-left border-collapse min-w-[800px]">
-          <thead>
-            <tr class="bg-slate-50/80 border-b border-slate-100">
-              <th class="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">Prioritas</th>
-              <th class="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-wider min-w-[220px]">Detail Laporan</th>
-              <th class="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Lokasi</th>
-              <th class="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
-              <th class="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tgl Masuk</th>
-              <th class="py-4 px-6 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-right">Aksi</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="report in filtered" :key="report.id" class="hover:bg-slate-50/80 transition-colors group relative">
-              <td class="py-5 px-6">
-                <!-- Heatmap line logic simulated via badge -->
-                <span :class="['px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border', getSeverityClass(report.severity)]">
-                  {{ report.severity }}
+        <div v-else-if="filtered.length">
+          <!-- Mobile View -->
+          <div class="block md:hidden p-4 space-y-4">
+            <div v-for="report in filtered" :key="'m-' + report.id" class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-col gap-3">
+              <div class="flex justify-between items-center">
+                <span :class="['px-2.5 py-0.5 text-xs font-bold uppercase rounded-full border', getSeverityClass(report.severity)]">
+                  Prioritas {{ report.severity }}
                 </span>
-              </td>
-              <td class="py-5 px-6">
-                <strong class="block text-slate-900 font-bold mb-1.5 text-sm group-hover:text-primary-600 transition-colors">#{{ report.id }} &middot; {{ report.title }}</strong>
-                <span class="text-[10px] font-bold text-primary-600 bg-primary-50 px-2 py-0.5 rounded uppercase tracking-wider border border-primary-100">
-                  {{ report.category.replaceAll('_', ' ') }}
-                </span>
-              </td>
-              <td class="py-5 px-6 text-sm text-slate-600 font-medium max-w-[200px] truncate" :title="report.address || report.regionName">
-                {{ report.address || report.regionName }}
-              </td>
-              <td class="py-5 px-6">
+                <span class="text-xs text-slate-400 font-semibold font-mono">{{ new Date(report.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) }}</span>
+              </div>
+              
+              <div>
+                <strong class="block text-slate-900 font-bold text-sm mb-1">#{{ report.id }} &middot; {{ report.title }}</strong>
+                <p class="text-xs text-slate-500 line-clamp-2 flex items-center gap-1">
+                  <MapPin :size="13" class="shrink-0 text-slate-400" />
+                  {{ report.address || report.regionName }}
+                </p>
+              </div>
+              
+              <div class="flex justify-between items-center mt-2 pt-3 border-t border-slate-100">
                 <StatusBadge :status="report.status" />
-              </td>
-              <td class="py-5 px-6 text-sm text-slate-500 font-medium whitespace-nowrap">
-                {{ new Date(report.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) }}
-              </td>
-              <td class="py-5 px-6 text-right relative z-10">
-                <RouterLink :to="`/reports/${report.id}`" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:text-primary-600 hover:border-primary-200 transition-all shadow-sm">
-                  Tinjau <ArrowRight :size="16" />
+                <RouterLink :to="`/reports/${report.id}`" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 border border-blue-200/80 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-100 transition-colors shadow-2xs">
+                  Tinjau <ArrowRight :size="14" />
                 </RouterLink>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Desktop View: Clean Rounded Table -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[800px] bg-white">
+              <thead class="bg-slate-50/80 text-slate-600 text-xs font-semibold uppercase tracking-wider border-b border-slate-100">
+                <tr>
+                  <th class="py-3.5 px-6 whitespace-nowrap w-28">Prioritas</th>
+                  <th class="py-3.5 px-6 min-w-[240px]">Detail Laporan</th>
+                  <th class="py-3.5 px-6">Lokasi</th>
+                  <th class="py-3.5 px-6">Status</th>
+                  <th class="py-3.5 px-6">Tgl Masuk</th>
+                  <th class="py-3.5 px-6 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="report in filtered" :key="report.id" class="hover:bg-blue-50/40 transition-colors group">
+                  <td class="py-4 px-6 whitespace-nowrap">
+                    <span :class="['px-2.5 py-1 text-xs font-bold capitalize rounded-full border inline-block', getSeverityClass(report.severity)]">
+                      {{ report.severity }}
+                    </span>
+                  </td>
+                  <td class="py-4 px-6">
+                    <strong class="block text-slate-900 font-bold mb-1 text-sm group-hover:text-blue-600 transition-colors">#{{ report.id }} &middot; {{ report.title }}</strong>
+                    <span class="text-[11px] font-semibold text-blue-600 bg-blue-50 border border-blue-100/80 px-2 py-0.5 rounded-full inline-block capitalize">
+                      {{ report.category.replaceAll('_', ' ') }}
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-xs text-slate-600 font-medium max-w-[220px] truncate" :title="report.address || report.regionName || ''">
+                    <span class="flex items-center gap-1.5 truncate">
+                      <MapPin :size="13" class="shrink-0 text-slate-400" />
+                      <span class="truncate">{{ report.address || report.regionName }}</span>
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 whitespace-nowrap">
+                    <StatusBadge :status="report.status" />
+                  </td>
+                  <td class="py-4 px-6 text-xs text-slate-500 font-medium whitespace-nowrap">
+                    {{ new Date(report.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) }}
+                  </td>
+                  <td class="py-4 px-6 text-right whitespace-nowrap">
+                    <RouterLink :to="`/reports/${report.id}`" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all shadow-2xs">
+                      <span>Tinjau</span>
+                      <ArrowRight :size="14" />
+                    </RouterLink>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
         
-        <div v-else class="flex flex-col items-center justify-center py-24 text-slate-400 bg-slate-50/30">
-          <Search :size="64" class="mb-4 text-slate-300" />
-          <p class="font-bold text-xl text-slate-700 mb-2">Tidak ada data ditemukan</p>
-          <p class="text-sm">Tidak ada laporan yang sesuai dengan kriteria filter Anda.</p>
+        <div v-else class="flex flex-col items-center justify-center py-24 text-slate-400 bg-white">
+          <Search :size="36" class="mb-3 text-slate-300" />
+          <p class="font-bold text-sm text-slate-700 mb-1">Tidak ada laporan ditemukan</p>
+          <p class="text-xs text-slate-500 mb-4">Tidak ada laporan yang sesuai dengan kriteria pencarian dan filter Anda.</p>
+          <button @click="resetFilters" class="px-4 py-2 bg-slate-100 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors">
+            Reset Semua Filter
+          </button>
         </div>
       </div>
       
-      <!-- Footer Info -->
-      <div v-if="viewMode === 'table'" class="px-6 py-4 border-t border-slate-100 bg-slate-50/50 text-[11px] font-bold text-slate-500 uppercase tracking-widest text-right flex justify-between items-center">
-        <span>Berdasarkan Filter</span>
-        <span>Menampilkan {{ filtered.length }} dari {{ reports.length }} Laporan</span>
-      </div>
     </article>
   </div>
 </template>
 
 <style>
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in {
-  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Override leaflet popup styles */
-.custom-popup .leaflet-popup-content-wrapper {
+/* Override leaflet popup styles to match modern rounded UI */
+.custom-modern-popup .leaflet-popup-content-wrapper {
   padding: 0;
-  border-radius: 16px;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-  border: 1px solid #f1f5f9;
+  border-radius: 16px !important;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  border: 1px solid #e2e8f0;
   overflow: hidden;
+  background: #ffffff;
 }
-.custom-popup .leaflet-popup-content {
+.custom-modern-popup .leaflet-popup-content {
   margin: 0;
   line-height: 1.5;
 }
-.custom-popup .leaflet-popup-tip {
+.custom-modern-popup .leaflet-popup-tip {
   box-shadow: none;
+  background: #ffffff;
 }
 </style>
