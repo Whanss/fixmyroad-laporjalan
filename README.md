@@ -228,16 +228,16 @@ Aplikasi menggunakan **9 tabel** dalam database MySQL:
 
 | Halaman | Tampilan |
 |---|---|
-| Halaman Utama (Home) | *Tambahkan screenshot* |
-| Login | *Tambahkan screenshot* |
-| Registrasi | *Tambahkan screenshot* |
-| Peta Persebaran Insiden | *Tambahkan screenshot* |
-| Form Laporan Baru | *Tambahkan screenshot* |
-| Dashboard Reporter | *Tambahkan screenshot* |
-| Dashboard Officer | *Tambahkan screenshot* |
-| Dashboard Admin | *Tambahkan screenshot* |
-| Halaman Analitik | *Tambahkan screenshot* |
-| Manajemen Wilayah | *Tambahkan screenshot* |
+| Halaman Utama (Home) | ![Home](docs/screenshots/1-home.png) |
+| Login | ![Login](docs/screenshots/2-login.png) |
+| Registrasi | ![Registrasi](docs/screenshots/3-register.png) |
+| Peta Persebaran Insiden | ![Peta](docs/screenshots/4-peta-insiden.png) |
+| Form Laporan Baru | ![Form Laporan](docs/screenshots/5-form-laporan.png) |
+| Dashboard Reporter | ![Dashboard Reporter](docs/screenshots/6-dashboard-reporter.png) |
+| Dashboard Officer | ![Dashboard Officer](docs/screenshots/7-dashboard-officer.png) |
+| Dashboard Admin | ![Dashboard Admin](docs/screenshots/8-dashboard-admin.png) |
+| Halaman Analitik | ![Analitik](docs/screenshots/9-analitik.png) |
+| Manajemen Wilayah | ![Manajemen Wilayah](docs/screenshots/10-manajemen-wilayah.png) |
 
 > **Petunjuk:** Ambil screenshot menggunakan `Windows + Shift + S`, simpan di folder `docs/screenshots/`, lalu tambahkan dengan format: `![Deskripsi](docs/screenshots/nama-file.png)`
 
